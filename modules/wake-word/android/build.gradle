@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.hz.nova'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.wakeword"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // On-device wake word (spec §9.2). Free for personal use with a Picovoice AccessKey.
+  implementation 'ai.picovoice:porcupine-android:4.0.2'
+  implementation 'androidx.core:core-ktx:1.17.0'
+}

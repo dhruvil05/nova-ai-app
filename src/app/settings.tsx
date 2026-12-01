@@ -1,10 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { presetById } from '@/ai/presets';
-import { IconButton, Row, Section } from '@/components/ui';
+import { Chip, IconButton, Row, Section } from '@/components/ui';
 import { deleteAllConversations } from '@/db/conversationsRepo';
 import { deleteMemory, listMemories, type Memory } from '@/db/memoriesRepo';
 import { getSetting } from '@/db/settingsRepo';
@@ -12,7 +12,15 @@ import { confirm } from '@/lib/confirm';
 import { allowExactReminders, exactRemindersAllowed } from '@/services/reminders';
 import { useChatStore } from '@/store/chatStore';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
+import { useVoiceStore, VOICE_LANGUAGES } from '@/store/voiceStore';
+import { useWakeWordStore, WAKE_LABEL } from '@/store/wakeWordStore';
 import { Spacing, useColors } from '@/theme';
+
+const SPEEDS = [
+  { rate: 0.8, label: 'Slower' },
+  { rate: 1, label: 'Normal' },
+  { rate: 1.25, label: 'Faster' },
+];
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
@@ -22,6 +30,11 @@ export default function SettingsScreen() {
   const activeId = useProviderStore((s) => s.activeId);
   const setActive = useProviderStore((s) => s.setActive);
   const active = useActiveProvider();
+  const voiceLanguage = useVoiceStore((s) => s.language);
+  const voiceRate = useVoiceStore((s) => s.rate);
+  const voiceChosen = useVoiceStore((s) => !!s.voiceId);
+  const wakeEnabled = useWakeWordStore((s) => s.enabled);
+  const wakePhrase = useWakeWordStore((s) => s.custom?.phrase ?? WAKE_LABEL);
   const [memories, setMemories] = useState<Memory[]>([]);
   // The start of the custom instructions, as a preview; empty when none are set.
   const [instructions, setInstructions] = useState('');
@@ -130,6 +143,45 @@ export default function SettingsScreen() {
         )}
       </Section>
 
+      <Section
+        title="Voice"
+        footer="The language Nova listens for when you talk to it or type by voice, and speaks its replies in. Nova replies in the language you use.">
+        {VOICE_LANGUAGES.map((language, i) => (
+          <Row
+            key={language.code}
+            first={i === 0}
+            title={language.label}
+            selected={language.code === voiceLanguage}
+            onPress={() => useVoiceStore.getState().setLanguage(db, language.code)}
+          />
+        ))}
+      </Section>
+
+      <Section title="Spoken replies" footer="How Nova sounds when it talks to you or reads a reply aloud.">
+        <Row first icon="voice" title="Voice" value={voiceChosen ? 'Chosen' : 'Phone default'} chevron onPress={() => router.push('/voices')} />
+        <Row
+          title="Speed"
+          right={
+            <View style={styles.speeds}>
+              {SPEEDS.map((speed) => (
+                <Chip
+                  key={speed.rate}
+                  label={speed.label}
+                  selected={Math.abs(speed.rate - voiceRate) < 0.01}
+                  onPress={() => useVoiceStore.getState().setRate(db, speed.rate)}
+                />
+              ))}
+            </View>
+          }
+        />
+      </Section>
+
+      {process.env.EXPO_OS === 'android' && (
+        <Section title="Lock screen" footer={`Talk to Nova with the screen off by saying "${wakePhrase}".`}>
+          <Row first icon="voice" title="Wake word" value={wakeEnabled ? 'On' : 'Off'} chevron onPress={() => router.push('/wake-word')} />
+        </Section>
+      )}
+
       {process.env.EXPO_OS === 'android' && (
         <Section
           title="Reminders"
@@ -155,4 +207,5 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.xl },
   edit: { fontSize: 15, fontWeight: '600' },
+  speeds: { flexDirection: 'row', gap: Spacing.xs, paddingRight: Spacing.md },
 });

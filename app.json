@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nova",
     "slug": "newnova",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "newnova",
@@ -53,7 +53,8 @@
       ],
       "expo-speech-recognition",
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

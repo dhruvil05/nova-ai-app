@@ -10,7 +10,10 @@
 - [Model replies without using tools](#model-replies-without-using-tools)
 - [Request fails after attaching a photo](#request-fails-after-attaching-a-photo)
 - [Voice typing doesn't work](#voice-typing-doesnt-work)
+- [Spoken replies are silent or in the wrong voice](#spoken-replies-are-silent-or-in-the-wrong-voice)
+- [The wake word doesn't respond](#the-wake-word-doesnt-respond)
 - [Music finds no songs](#music-finds-no-songs)
+- [A file's text can't be read](#a-files-text-cant-be-read)
 - [Known limitations](#known-limitations)
 
 ## EAS build fails at "Install dependencies"
@@ -36,7 +39,7 @@ For example `Cannot find native module 'ExpoPushTokenManager'`, or Nova saying a
 - Reminders are unavailable.
 - Private notes stay locked: they fail closed, not open.
 - Attaching photos or voice typing says it needs a newer build.
-- Music says it needs a newer build.
+- Music or Files says it needs a newer build, or PDF and Word files can't be read.
 
 **Opened in Expo Go by mistake?** If the log says something is "unavailable in Expo Go", the phone opened Nova inside the Expo Go app. Nova needs its own development build: open the **Nova** app you installed from the EAS build page, and connect to the server from its launcher (or scan the QR code from inside it), not with Expo Go.
 
@@ -76,6 +79,28 @@ An error ending in "This model may not accept photos" means the chosen model can
 - **Permission**: allow "Music and audio" for Nova in the phone's Settings → Apps → Nova → Permissions, then tap the refresh icon on the Music tab.
 - **Only songs Android has indexed** are found: files the phone treats as music, not ringtones, notifications or voice recordings. Songs just copied to the phone may take a moment to appear.
 - **Not on the phone at all?** Import the files with the download icon instead.
+
+## A file's text can't be read
+
+- **"Looks like a scanned PDF"**: the PDF is pictures of pages, with no text inside. Reading text from images (OCR) is planned for a later version.
+- **"Password-protected"**: Nova can't open PDFs that need a password. Save an unlocked copy and import that.
+- **Old Word files (.doc)** aren't supported, only .docx. Save the document as .docx first.
+- **"No app on this phone can open…"**: install a PDF or Word viewer, or use Share to send the file to an app that can open it.
+
+## Spoken replies are silent or in the wrong voice
+
+- Turn up the media volume: spoken replies play at media volume, not ringer volume.
+- Nova uses the phone's text-to-speech engine. If Hindi or Gujarati replies sound wrong or silent, install that language's voice: phone Settings → Accessibility (or System) → Text-to-speech output → Speech Services by Google → Install voice data.
+
+## The wake word doesn't respond
+
+- **"Picovoice refused this AccessKey"** or **"couldn't be checked"**: check the key in Settings → Lock screen → Wake word, and that the phone is online; Porcupine checks the key with Picovoice from time to time. Free accounts allow a limited number of devices.
+- **Works for a while, then stops**: Android put Nova to sleep. On the same screen, turn battery optimisation off for Nova; on Xiaomi, Vivo, Oppo, Realme and Samsung also allow Autostart and set battery to No restrictions in Nova's app settings ([dontkillmyapp.com](https://dontkillmyapp.com/) has the steps per brand).
+- **After a restart**: Android doesn't let apps start the microphone at boot. Tap the "Turn back on" notification, or just open Nova.
+- **Nova doesn't come up over the lock screen**: on Android 14 and later, allow full-screen notifications for Nova (phone Settings → Apps → Nova → Notifications, or Special app access → Full-screen notifications). Otherwise tap the "Nova heard you" notification.
+- **"This file is for iPhone" / "Porcupine 3" / "English"** when importing a wake word: download the file again from the Picovoice Console for English, Android and the latest Porcupine version.
+- **Wakes up by mistake, or misses you**: change Sensitivity on the Wake word screen.
+- **The listening notification is missing**: allow notifications for Nova; the wake word works without it, but you can't see or stop it from there.
 
 ## Known limitations
 

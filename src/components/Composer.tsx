@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useHover } from '@/hooks/useHover';
 import { MAX_IMAGES, pickImages, type ImageAttachment } from '@/services/attachments';
 import { startDictation, type Dictation } from '@/services/dictation';
+import { useVoiceStore } from '@/store/voiceStore';
 import { noWebOutline, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -80,6 +81,7 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
     const before = text.trim();
     try {
       dictation.current = await startDictation({
+        language: useVoiceStore.getState().language,
         onText: (heard) => {
           if (session.current === id) setText([before, heard].filter(Boolean).join(' '));
         },

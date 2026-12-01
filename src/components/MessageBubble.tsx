@@ -31,6 +31,10 @@ export interface MessageBubbleProps {
   onRegenerate?: () => void;
   /** Offered on the user's last message. */
   onEdit?: () => void;
+  /** Reads the reply aloud, or stops reading it. */
+  onReadAloud?: () => void;
+  /** This reply is being read aloud now. */
+  reading?: boolean;
 }
 
 export const MessageBubble = memo(function MessageBubble({
@@ -46,6 +50,8 @@ export const MessageBubble = memo(function MessageBubble({
   onContinue,
   onRegenerate,
   onEdit,
+  onReadAloud,
+  reading,
 }: MessageBubbleProps) {
   const colors = useColors();
   const [copied, setCopied] = useState(false);
@@ -118,6 +124,9 @@ export const MessageBubble = memo(function MessageBubble({
         <View style={styles.footer}>
           {!!text && <ActionButton icon={copied ? 'check' : 'copy'} label="Copy reply" onPress={copy} />}
           {onRegenerate && <ActionButton icon="refresh" label="Regenerate reply" onPress={onRegenerate} />}
+          {!!text && onReadAloud && (
+            <ActionButton icon={reading ? 'stop' : 'voice'} label={reading ? 'Stop reading aloud' : 'Read aloud'} onPress={onReadAloud} active={reading} />
+          )}
           {!!meta && (
             <Text style={[styles.meta, styles.footerMeta, { color: colors.textSecondary }]} numberOfLines={1}>
               {meta}
@@ -129,7 +138,7 @@ export const MessageBubble = memo(function MessageBubble({
   );
 });
 
-function ActionButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function ActionButton({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
   const colors = useColors();
   return (
     <Pressable
@@ -138,7 +147,7 @@ function ActionButton({ icon, label, onPress }: { icon: IconName; label: string;
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.surface }]}>
-      <Icon name={icon} size={16} color={colors.textSecondary} />
+      <Icon name={icon} size={16} color={active ? colors.accent : colors.textSecondary} />
     </Pressable>
   );
 }

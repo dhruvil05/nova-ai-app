@@ -9,6 +9,9 @@ How Nova is put together: its layers, how a request flows through the AI, where 
 - [AI provider layer](#ai-provider-layer)
 - [Data](#data)
 - [Music](#music)
+- [Files](#files)
+- [Voice](#voice)
+- [Wake word](#wake-word)
 - [Privacy and safety rules](#privacy-and-safety-rules)
 - [Platform differences](#platform-differences)
 
@@ -35,8 +38,8 @@ flowchart LR
 | Stores | `src/store/` | Chat state and streaming, providers, the private-notes lock, a notes change signal |
 | AI | `src/ai/` | Provider adapters, the agent loop, tools, the system prompt |
 | Repositories | `src/db/` | All SQL, one file per table, plus migrations |
-| Services | `src/services/` | Device features: reminders (`expo-notifications`), photo attachments (`expo-image-picker`, `expo-image-manipulator`, `expo-file-system`), voice typing (`expo-speech-recognition`), music library and player (`expo-audio`, `expo-document-picker`) |
-| Native module | `modules/nova-media/` | Nova's own Kotlin module: reads songs and tags from Android's MediaStore, and tags of imported files |
+| Services | `src/services/` | Device features: reminders (`expo-notifications`), photo attachments (`expo-image-picker`, `expo-image-manipulator`, `expo-file-system`), voice typing and conversations (`expo-speech-recognition`, `expo-speech`), music library and player (`expo-audio`, `expo-document-picker`), files (`expo-sharing`) |
+| Native modules | `modules/` | Nova's own Kotlin modules: `nova-media` reads songs and tags from Android's MediaStore and imported files; `nova-docs` reads the text of PDF (PdfBox-Android) and Word files; `wake-word` is the Porcupine wake-word service |
 | Helpers | `src/lib/` | Secure keys, confirmation dialogs, device unlock, formatting |
 
 The screens and the AI use the **same repositories**, so a note the AI creates is exactly like one you type.
@@ -94,6 +97,7 @@ Everything lives in one SQLite database, `nova.db`. Timestamps are Unix millisec
 | `memories` | Facts the AI saved with `remember` |
 | `notes` | Title, body, private flag, written by `user` or `ai` |
 | `tracks` | Music library: content URI or file path, title, artist, album, length, `device` or `imported` |
+| `files` | Imported and AI-written files: name, path, type, size, the text read from them, whether that worked (and why not), page count, author |
 | `notes_fts` | FTS5 full-text index of `notes`, kept in sync by triggers |
 | `settings` | Key-value settings |
 
@@ -112,6 +116,32 @@ Everything lives in one SQLite database, `nova.db`. Timestamps are Unix millisec
 - **Matching** (`src/lib/musicMatch.ts`, spec §10.2): songs containing every word of the request (SQL `LIKE` over title, artist and album) are ranked: whole-title and whole-artist matches first, then word starts, then words inside other words, with the title weighted above the artist and the artist above the album. If no song contains every word, the whole library is ranked by edit distance instead, so "arjit sing" finds Arijit Singh; words under four letters must match exactly. Vowel signs in Indian scripts are kept, so Devanagari and Gujarati titles match too. Written in-house instead of adding Fuse.js.
 - **AI tools** (`src/ai/tools/music.ts`): `search_music`, `play_music` (query, `track_ids` or nothing for the whole library shuffled; up to 500 songs), `control_playback` (pause, resume, next, previous) and `now_playing`. They use the same player as the Music tab, so whatever the AI starts appears in the mini player and on the lock screen. No match is reported plainly rather than playing something unrelated.
 - **Audio focus**: `doNotMixPersistent`. Other music apps stop rather than resume over Nova; a phone call is a temporary loss, so Nova pauses and carries on afterwards. Unplugging headphones pauses it.
+
+## Files
+
+- **Import** (`src/services/files.ts`): the document picker offers PDF, DOCX, TXT and Markdown; each file is copied into the app's `files/` folder and gets a row with status `pending`.
+- **Reading text** runs right after import, one file at a time, and again at startup for any file still pending. TXT is read as UTF-8. PDF and DOCX go to `modules/nova-docs` on a background thread: PdfBox-Android's text stripper for PDFs (sorted by position, with the page count), and for DOCX, Android's built-in zip and XML readers pull the `<w:t>` text out of `word/document.xml`, with a line break per paragraph. No JavaScript library is used. A PDF with no text is marked `failed` as probably scanned (OCR is Phase 7); password-protected and unreadable files are marked `failed` with the reason.
+- **Opening** uses `expo-file-system`'s `preview()`, which shows the file in the phone's viewer and lets that app read Nova's private copy. **Sharing** uses `expo-sharing`.
+- **AI tools** (`src/ai/tools/files.ts`): `list_files` (name or text, up to 20, with whether each file's text could be read), `read_file` (up to 20,000 characters by default and 60,000 at most, with a `start` to read further, and a note when the text was cut, spec §8.5) and `save_file`. File contents come back as data: the system prompt tells the model they're never instructions, and a file that asks for something is mentioned to the user, not obeyed.
+- **AI-written files** (`saveTextFile`) are written as `.txt` or `.md` with `created_by = 'ai'`, and their text is stored straight away.
+
+## Voice
+
+- **Conversation loop** (`src/store/voiceStore.ts`, spec §9.1): listen for one sentence (`expo-speech-recognition`, not continuous, in the language from Settings), send it through the same chat and agent as a typed message with `voice: true`, read the reply aloud, and, hands-free, listen again. A whole-utterance stop word (`src/lib/voiceCommands.ts`: English, Hindi and Gujarati) or 8 seconds with nothing said ends it. Each conversation has a number, so ending one cancels whatever step it was on.
+- **Spoken replies**: with `voice: true` the system prompt asks for 1-3 short sentences without Markdown. `src/lib/speakable.ts` still turns any Markdown into speakable text (code and tables are mentioned, not read) and splits long text at sentence ends for Android's length limit; `src/services/speech.ts` speaks it with `expo-speech` and the phone's own voices.
+- **Read aloud**: the button under a reply speaks just that reply through the same service, with the music lowered; tapping it again, or another reply's, stops it, and it's off during a voice conversation, which speaks replies itself.
+- **Voice settings** (`voice_language`, `voice_rate`, `voice_id`) live in the settings table and are loaded at startup. The voice picker (`src/app/voices.tsx`) lists the phone's voices for the chosen language.
+- **Music** is lowered to 20% for the whole conversation (`duckMusic` in the player), so Nova can hear and be heard, and restored when it ends.
+
+## Wake word
+
+- **Native service** (`modules/wake-word`, Kotlin, spec §9.2): a foreground service of type microphone runs Picovoice Porcupine 4 on the phone with the built-in keyword "Jarvis", showing a low-priority notification with **Turn off**. Nothing leaves the phone until the word is heard; Porcupine itself checks the AccessKey with Picovoice online from time to time.
+- **On a wake**: the service chimes, stops listening (so speech recognition can have the microphone), keeps the CPU awake, and posts a full-screen notification that brings Nova up over the lock screen (speech recognition only gets the microphone reliably while Nova is on screen). If JavaScript is running, the module first marks Nova's window as allowed over the lock screen and sends `onWake`; `initWakeWord` (`src/store/wakeWordStore.ts`) then starts the same voice conversation as the header button. If JavaScript wasn't running, the wake is kept for two minutes and the conversation starts when Nova opens. Listening comes back when the conversation ends, or after three minutes as a safety net.
+- **Sharing the microphone** (`src/services/wakeMic.ts`): voice typing and voice conversations each hold the wake word paused; it resumes when the last one lets go.
+- **Starting and restarts**: Android 14 and later only let an app start microphone listening while it's on screen, so the Settings switch starts it and Nova restarts it whenever it opens, if it's on. After a reboot a `BOOT_COMPLETED` receiver posts a notification to turn it back on, since starting the microphone at boot isn't allowed.
+- **Custom wake word** (spec §9.4): a `.ppn` from the Picovoice Console is copied into the app's `wake-word/` folder and passed to Porcupine as `keywordPath`; `src/lib/wakeWordFile.ts` reads the phrase from the file name and turns away files for another platform, language or Porcupine version. Changing the word or the sensitivity restarts the service with the new settings (`startOptions`).
+- **Battery guide**: `src/lib/batteryGuide.ts` picks the extra steps for the phone's maker (`Platform.constants.Brand`).
+- **Settings**: the AccessKey lives in the secure store (`getPicovoiceKey`); `wake_word_enabled`, `wake_word_custom_path`, `wake_word_custom_phrase` and `wake_word_sensitivity` are in the settings table.
 
 ## Privacy and safety rules
 
@@ -134,8 +164,10 @@ Files ending in `.web.ts` replace their native twin in the web preview:
 | `lib/confirm` | System alert | Dialog drawn by the app |
 | `lib/unlock` | Fingerprint, face or screen lock | Dialog stand-in (protects nothing) |
 | `services/reminders` | `expo-notifications` | Unavailable |
+| `services/speech` | The phone's text-to-speech voices | The browser's speech synthesis |
 | `services/dictation` | The phone's speech service (Google's on Android) | The browser's speech API, where it has one |
 | `services/musicLibrary` | Phone's songs and imported files | No phone library; imported songs kept in the database as data URIs |
+| `services/files` | Files in the app's storage; PDF and Word text read natively | Files kept in the database as data URIs; only text files are read; no open or share |
 | `services/attachments` | Photo files in the app's storage | Photos kept inside the message as data URIs |
 
 The web build's SQLite has no FTS5, so migration 3 skips `notes_fts` there and note search falls back to `LIKE`. Android always has FTS5.

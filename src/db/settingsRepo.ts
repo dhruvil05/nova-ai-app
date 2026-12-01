@@ -8,7 +8,20 @@ export type SettingKey =
   | 'about_user'
   | 'reply_style'
   /** Set once Nova has looked for songs on the phone, so it asks for permission only once by itself. */
-  | 'music_scanned';
+  | 'music_scanned'
+  /** Voice conversations: the language Nova listens and speaks in (en-IN, hi-IN or gu-IN). */
+  | 'voice_language'
+  /** Spoken reply speed, 1 = normal. */
+  | 'voice_rate'
+  /** The phone's text-to-speech voice for spoken replies; unset for the language's default. */
+  | 'voice_id'
+  /** '1' while the user wants Nova to listen for its wake word; the AccessKey itself is in the secure store. */
+  | 'wake_word_enabled'
+  /** A custom wake word: the path of its .ppn file in Nova's folder, and the phrase it was trained for. */
+  | 'wake_word_custom_path'
+  | 'wake_word_custom_phrase'
+  /** How easily the wake word triggers, 0 to 1. */
+  | 'wake_word_sensitivity';
 
 export async function getSetting(db: SQLiteDatabase, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>(

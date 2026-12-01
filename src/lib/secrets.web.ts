@@ -17,3 +17,14 @@ export async function setApiKey(providerId: number, apiKey: string) {
 export async function deleteApiKey(providerId: number) {
   localStorage.removeItem(keyFor(providerId));
 }
+
+const PICOVOICE_KEY = 'nova.picovoice.accessKey';
+
+export async function getPicovoiceKey(): Promise<string> {
+  return localStorage.getItem(PICOVOICE_KEY) ?? '';
+}
+
+export async function setPicovoiceKey(accessKey: string) {
+  if (accessKey) localStorage.setItem(PICOVOICE_KEY, accessKey);
+  else localStorage.removeItem(PICOVOICE_KEY);
+}

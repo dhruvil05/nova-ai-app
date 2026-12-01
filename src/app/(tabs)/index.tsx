@@ -7,10 +7,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Composer } from '@/components/Composer';
 import { Icon } from '@/components/Icon';
 import { MessageBubble, type MessageBubbleProps } from '@/components/MessageBubble';
+import { VoiceBar } from '@/components/VoiceBar';
 import { Button, IconButton } from '@/components/ui';
 import { toolResultsAfter, type Message } from '@/db/conversationsRepo';
 import { awaitsReply, useChatStore } from '@/store/chatStore';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
+import { useVoiceStore } from '@/store/voiceStore';
 import { Radius, Spacing, useColors } from '@/theme';
 
 type Item = { key: string; bubble: MessageBubbleProps };
@@ -26,6 +28,9 @@ export default function ChatScreen() {
   const providersLoaded = useProviderStore((s) => s.loaded);
   const { messages, streaming, error, send, retry, regenerate, editLast, stop, open } = useChatStore();
   const busy = streaming !== null;
+  const voiceActive = useVoiceStore((s) => s.active);
+  const voiceError = useVoiceStore((s) => s.error);
+  const readingId = useVoiceStore((s) => s.readingId);
   const continueReply = useCallback(() => send(db, CONTINUE_PROMPT), [db, send]);
   const regenerateReply = useCallback(() => regenerate(db), [db, regenerate]);
 
@@ -57,6 +62,9 @@ export default function ChatScreen() {
             toolsUnsupported: m.toolsUnsupported,
             onContinue: m.cutOff && isLast && !busy ? continueReply : undefined,
             onRegenerate: isLast && !busy ? regenerateReply : undefined,
+            // In a voice conversation replies are spoken anyway.
+            onReadAloud: voiceActive ? undefined : () => useVoiceStore.getState().readAloud(m.id, m.text),
+            reading: readingId === m.id,
             tools: m.toolCalls?.map((call) => ({
               call,
               result: results.get(call.id)?.result,
@@ -67,7 +75,7 @@ export default function ChatScreen() {
       }
     });
     return list;
-  }, [messages, busy, continueReply, regenerateReply]);
+  }, [messages, busy, continueReply, regenerateReply, voiceActive, readingId]);
 
   // The list is inverted so it stays pinned to the newest message.
   const items = useMemo(() => {
@@ -103,6 +111,10 @@ export default function ChatScreen() {
           )}
         </Pressable>
         <View style={styles.headerRight}>
+          {/* A spoken conversation; the mic in the message box types by voice instead. */}
+          {!voiceActive && !needsSetup && (
+            <IconButton icon="voice" label="Talk to Nova" onPress={() => useVoiceStore.getState().start(db)} />
+          )}
           <IconButton icon="newChat" label="New chat" onPress={() => open(db, null)} />
           <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
         </View>
@@ -151,30 +163,41 @@ export default function ChatScreen() {
           </View>
         )}
 
-        <Composer
-          // A new key starts the composer over, with the edited message's text or empty.
-          key={editTarget ? `edit-${editTarget.id}` : 'new'}
-          initialText={editTarget?.text}
-          editing={!!editTarget}
-          onCancelEdit={() => setEditing(null)}
-          busy={busy}
-          disabled={needsSetup}
-          onSend={(text, images) => {
-            if (editTarget) {
-              setEditing(null);
-              editLast(db, text);
-            } else {
-              send(db, text, images);
-            }
-          }}
-          onStop={stop}
-        />
+        {voiceError && !voiceActive && (
+          <Pressable onPress={() => useVoiceStore.getState().clearError()} accessibilityRole="button" style={styles.voiceError}>
+            <Text style={[styles.voiceErrorText, { color: colors.danger }]}>{voiceError}</Text>
+          </Pressable>
+        )}
+        {voiceActive ? (
+          <VoiceBar />
+        ) : (
+          <Composer
+            // A new key starts the composer over, with the edited message's text or empty.
+            key={editTarget ? `edit-${editTarget.id}` : 'new'}
+            initialText={editTarget?.text}
+            editing={!!editTarget}
+            onCancelEdit={() => setEditing(null)}
+            busy={busy}
+            disabled={needsSetup}
+            onSend={(text, images) => {
+              if (editTarget) {
+                setEditing(null);
+                editLast(db, text);
+              } else {
+                send(db, text, images);
+              }
+            }}
+            onStop={stop}
+          />
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  voiceError: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
+  voiceErrorText: { fontSize: 14, lineHeight: 20 },
   screen: { flex: 1 },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },

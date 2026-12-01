@@ -1,6 +1,7 @@
 import type { ToolCall } from '../types';
 
 import { chatTools } from './chats';
+import { fileTools } from './files';
 import { memoryTools } from './memory';
 import { musicTools } from './music';
 import { noteTools } from './notes';
@@ -9,8 +10,8 @@ import type { ConfirmPrompt, Tool, ToolContext, ToolResult } from './tool';
 
 export type { ConfirmPrompt, Tool, ToolContext, ToolResult } from './tool';
 
-/** Every tool the AI can call. The Files tab adds its tools here when it arrives. */
-export const TOOLS: Tool[] = [...noteTools, ...musicTools, ...chatTools, ...memoryTools, ...reminderTools];
+/** Every tool the AI can call. */
+export const TOOLS: Tool[] = [...noteTools, ...fileTools, ...musicTools, ...chatTools, ...memoryTools, ...reminderTools];
 
 export function findTool(name: string): Tool | undefined {
   return TOOLS.find((tool) => tool.name === name);

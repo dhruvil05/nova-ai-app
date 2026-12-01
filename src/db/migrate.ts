@@ -108,6 +108,25 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       CREATE INDEX IF NOT EXISTS tracks_title ON tracks(title COLLATE NOCASE);
     `);
   },
+  // 6: Files (spec §7): imported PDF, DOCX and TXT files and AI-written ones, with their text for the AI.
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS files (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        uri TEXT NOT NULL,            -- path inside the app's documents folder
+        mime_type TEXT,
+        size INTEGER,
+        extracted_text TEXT,          -- plain text the AI can read
+        extraction_status TEXT NOT NULL DEFAULT 'pending', -- pending | done | failed
+        extraction_error TEXT,        -- why no text could be read, e.g. a scanned PDF
+        page_count INTEGER,
+        created_by TEXT NOT NULL DEFAULT 'user', -- 'user' | 'ai'
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS files_created ON files(created_at);
+    `);
+  },
 ];
 
 export async function migrate(db: SQLiteDatabase) {

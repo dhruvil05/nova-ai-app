@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { ExpoSpeechRecognitionErrorEvent } from 'expo-speech-recognition';
 
+import { holdWakeWord, releaseWakeWord } from './wakeMic';
+
 /**
  * Voice typing: speech to text through the phone's speech service (Google's
  * on Android). The words go into the message box to check before sending.
@@ -18,6 +20,13 @@ interface Handlers {
   onText: (text: string) => void;
   /** Listening has ended, with a message if it ended because of a problem. */
   onEnd: (error?: string) => void;
+  /** BCP 47 language such as en-IN, hi-IN or gu-IN. Defaults to the phone's language. */
+  language?: string;
+  /**
+   * Keep listening through pauses until stop() (typing by voice), or stop
+   * after one sentence (a spoken question). Default true.
+   */
+  continuous?: boolean;
 }
 
 /** The phone's language, such as en-IN or hi-IN, so recognition matches how the user speaks. */
@@ -57,7 +66,7 @@ function describe(event: ExpoSpeechRecognitionErrorEvent, lang: string): string 
 }
 
 /** Starts listening. Throws with a message to show if voice typing can't start. */
-export async function startDictation({ onText, onEnd }: Handlers): Promise<Dictation> {
+export async function startDictation({ onText, onEnd, language, continuous = true }: Handlers): Promise<Dictation> {
   // The web build uses the browser's own speech API; the phone needs the native module in its build.
   if (process.env.EXPO_OS !== 'web' && !requireOptionalNativeModule('ExpoSpeechRecognition')) {
     throw new Error('Voice typing needs a newer build of Nova than the one installed on this phone.');
@@ -72,7 +81,7 @@ export async function startDictation({ onText, onEnd }: Handlers): Promise<Dicta
     throw new Error('Speech recognition isn’t available here. On Android, check that Google’s speech services are installed and enabled.');
   }
 
-  const lang = deviceLanguage();
+  const lang = language || deviceLanguage();
   // In continuous mode Android sends each pause as its own final segment, so finished segments are kept here.
   let finished = '';
   let error: string | undefined;
@@ -87,14 +96,18 @@ export async function startDictation({ onText, onEnd }: Handlers): Promise<Dicta
     }),
     speech.addListener('end', () => {
       for (const subscription of subscriptions) subscription.remove();
+      releaseWakeWord('dictation');
       onEnd(error);
     }),
   ];
 
+  // The wake word lets go of the microphone while Nova listens.
+  holdWakeWord('dictation');
   try {
-    speech.start({ lang, interimResults: true, continuous: true, maxAlternatives: 1, addsPunctuation: true });
+    speech.start({ lang, interimResults: true, continuous, maxAlternatives: 1, addsPunctuation: true });
   } catch (startError) {
     for (const subscription of subscriptions) subscription.remove();
+    releaseWakeWord('dictation');
     throw startError;
   }
   return { stop: () => speech.stop(), abort: () => speech.abort() };

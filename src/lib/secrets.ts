@@ -18,3 +18,15 @@ export async function setApiKey(providerId: number, apiKey: string) {
 export async function deleteApiKey(providerId: number) {
   await SecureStore.deleteItemAsync(keyFor(providerId));
 }
+
+// The Picovoice AccessKey for the wake word (spec §9.2), kept like the AI keys.
+const PICOVOICE_KEY = 'nova.picovoice.accessKey';
+
+export async function getPicovoiceKey(): Promise<string> {
+  return (await SecureStore.getItemAsync(PICOVOICE_KEY)) ?? '';
+}
+
+export async function setPicovoiceKey(accessKey: string) {
+  if (accessKey) await SecureStore.setItemAsync(PICOVOICE_KEY, accessKey);
+  else await SecureStore.deleteItemAsync(PICOVOICE_KEY);
+}

@@ -43,8 +43,8 @@ interface ChatState {
   streaming: Draft | null;
   error: string | null;
   open: (db: SQLiteDatabase, conversationId: number | null) => Promise<void>;
-  /** Sends a message: text, photos, or both. */
-  send: (db: SQLiteDatabase, text: string, images?: ImageAttachment[]) => Promise<void>;
+  /** Sends a message: text, photos, or both. `voice` asks for a short reply fit to be read aloud. */
+  send: (db: SQLiteDatabase, text: string, images?: ImageAttachment[], options?: { voice?: boolean }) => Promise<void>;
   /** Asks for a reply again after a failed request. */
   retry: (db: SQLiteDatabase) => Promise<void>;
   /** Replaces the latest reply with a new one. */
@@ -99,7 +99,7 @@ async function nameConversation(db: SQLiteDatabase, conversationId: number, prov
 let controller: AbortController | null = null;
 
 export const useChatStore = create<ChatState>((set, get) => {
-  async function reply(db: SQLiteDatabase, conversationId: number) {
+  async function reply(db: SQLiteDatabase, conversationId: number, voice = false) {
     const provider = await activeProviderConfig();
     if (!provider) {
       set({ streaming: null, error: 'Add an AI provider in Settings to start chatting.' });
@@ -140,7 +140,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       ]);
       const { finished } = await runAgent({
         provider,
-        system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary }),
+        system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice }),
         history: await toChatHistory(get().messages),
         context: { db, conversationId },
         signal,
@@ -207,7 +207,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       set({ conversationId, messages, streaming: null, error: null });
     },
 
-    send: async (db, text, images) => {
+    send: async (db, text, images, options) => {
       const trimmed = text.trim();
       if ((!trimmed && !images?.length) || get().streaming !== null) return;
       // Mark the request as in flight right away so a double tap cannot send twice.
@@ -228,7 +228,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         set({ streaming: null, error: `Could not save the message: ${error instanceof Error ? error.message : error}` });
         return;
       }
-      await reply(db, conversationId);
+      await reply(db, conversationId, options?.voice);
     },
 
     retry: async (db) => {

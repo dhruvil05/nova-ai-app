@@ -214,6 +214,14 @@ export function current(): Track | null {
   return queue[index] ?? null;
 }
 
+/** Music volume while Nova listens or speaks in a voice conversation, so it can hear and be heard. */
+const DUCKED_VOLUME = 0.2;
+
+/** Lowers the music (true) or brings it back to full volume (false). */
+export function duckMusic(on: boolean) {
+  if (playlist) playlist.volume = on ? DUCKED_VOLUME : 1;
+}
+
 /** Stops and forgets the queue, for example after the current song was removed. */
 export function stopPlayback() {
   playlist?.pause();

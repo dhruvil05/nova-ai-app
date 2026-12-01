@@ -31,10 +31,13 @@ Run lint, the typecheck and the tests before calling a change done.
 src/
 ├── app/                    # Screens; every file is a route (Expo Router)
 │   ├── _layout.tsx         # Root: theme, SQLite, providers, confirm dialog, lock on background
-│   ├── (tabs)/             # Bottom tabs: index.tsx (AI chat), notes.tsx (Notes), music.tsx (Music)
+│   ├── (tabs)/             # Bottom tabs: index.tsx (AI chat), notes.tsx, music.tsx, files.tsx
 │   ├── note/[id].tsx       # Note editor with autosave
 │   ├── music/collection.tsx # An artist's or album's songs
 │   ├── player.tsx          # Full player: seek, shuffle, repeat, up next
+│   ├── file/[id].tsx       # A file: its text, open, share, rename, delete
+│   ├── voices.tsx          # Choose the voice for spoken replies
+│   ├── wake-word.tsx       # Wake word: on/off, Picovoice AccessKey, battery settings
 │   ├── conversations.tsx   # Past chats and search
 │   ├── settings.tsx        # Providers, model, instructions, memory, reminders, data
 │   ├── instructions.tsx    # Custom instructions
@@ -51,13 +54,13 @@ src/
 │   ├── sse.ts, think.ts    # Stream parsing, <think> tag splitting
 │   └── types.ts            # Shared types
 ├── db/                     # migrate.ts and one repository per table
-├── services/               # reminders, photo attachments, voice typing, music library, player
+├── services/               # reminders, photo attachments, voice typing, music library, player, files
 ├── store/                  # Zustand: chat, providers, notes, privacy
 ├── components/             # Message bubbles, tool cards, note cards, composer, dialogs, Markdown
 ├── hooks/                  # useHover
 ├── lib/                    # Secure keys, confirm, unlock, navigation, formatting
 └── theme.ts                # Colours, spacing, radii
-modules/nova-media/         # Nova's own native module (Kotlin): songs and tags from Android
+modules/                    # Nova's own native modules (Kotlin): nova-media (songs, tags), nova-docs (PDF and Word text), wake-word (Porcupine service)
 test/                       # Jest tests and the SQLite test adapter
 docs/                       # This documentation and screenshots
 ```
