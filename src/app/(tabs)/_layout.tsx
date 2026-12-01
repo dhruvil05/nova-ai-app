@@ -3,7 +3,7 @@ import { Tabs } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { useColors } from '@/theme';
 
-// Music and Files tabs join in later phases.
+// The Files tab joins in a later phase.
 export default function TabLayout() {
   const colors = useColors();
   return (
@@ -22,6 +22,10 @@ export default function TabLayout() {
       <Tabs.Screen
         name="notes"
         options={{ title: 'Notes', tabBarIcon: ({ color }) => <Icon name="notes" size={24} color={String(color)} /> }}
+      />
+      <Tabs.Screen
+        name="music"
+        options={{ title: 'Music', tabBarIcon: ({ color }) => <Icon name="music" size={24} color={String(color)} /> }}
       />
     </Tabs>
   );

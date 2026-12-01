@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useHover } from '@/hooks/useHover';
+import { MAX_IMAGES, pickImages, type ImageAttachment } from '@/services/attachments';
+import { startDictation, type Dictation } from '@/services/dictation';
 import { noWebOutline, Radius, Spacing, useColors } from '@/theme';
 
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 const LINE_HEIGHT = 22;
 const PADDING_Y = 9;
@@ -14,7 +17,7 @@ const MAX_HEIGHT = LINE_HEIGHT * 6 + PADDING_Y * 2;
 interface Props {
   busy: boolean;
   disabled?: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string, images: ImageAttachment[]) => void;
   onStop: () => void;
   /** Text to start with, such as a message being edited. Read once, so give the Composer a new key to change it. */
   initialText?: string;
@@ -28,15 +31,73 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
   const [text, setText] = useState(initialText);
   const [height, setHeight] = useState(MIN_HEIGHT);
   const [focused, setFocused] = useState(false);
+  const [images, setImages] = useState<ImageAttachment[]>([]);
+  // A problem to show above the box, such as a missing permission.
+  const [notice, setNotice] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const dictation = useRef<Dictation | null>(null);
+  // Each voice-typing session gets a number, so words arriving after Send or Stop are ignored.
+  const session = useRef(0);
   const { hovered, hoverProps } = useHover();
-  const canSend = !busy && !disabled && text.trim().length > 0;
+  const canSend = !busy && !disabled && (text.trim().length > 0 || images.length > 0);
+  // An edit changes the text only; the message keeps its photos.
+  const canAttach = !disabled && !editing && images.length < MAX_IMAGES;
+
+  // Stop listening when the composer goes away.
+  useEffect(() => () => dictation.current?.abort(), []);
+
+  const endDictation = () => {
+    session.current++;
+    dictation.current?.abort();
+    dictation.current = null;
+    setListening(false);
+  };
 
   const send = () => {
     if (!canSend) return;
-    onSend(text);
+    if (listening) endDictation();
+    onSend(text, images);
     setText('');
+    setImages([]);
+    setNotice(null);
     setHeight(MIN_HEIGHT);
   };
+
+  const attach = async () => {
+    setNotice(null);
+    try {
+      const picked = await pickImages(MAX_IMAGES - images.length);
+      setImages((current) => [...current, ...picked].slice(0, MAX_IMAGES));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const listen = async () => {
+    setNotice(null);
+    setListening(true);
+    const id = ++session.current;
+    const before = text.trim();
+    try {
+      dictation.current = await startDictation({
+        onText: (heard) => {
+          if (session.current === id) setText([before, heard].filter(Boolean).join(' '));
+        },
+        onEnd: (error) => {
+          if (session.current !== id) return;
+          dictation.current = null;
+          setListening(false);
+          if (error) setNotice(error);
+        },
+      });
+    } catch (error) {
+      if (session.current === id) setListening(false);
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  // The round button: stop the reply, stop listening, send, or start voice typing.
+  const mode = busy ? 'stop' : listening ? 'listening' : canSend || editing || disabled ? 'send' : 'mic';
 
   const borderColor = focused ? colors.accent : hovered && !disabled ? colors.borderStrong : colors.border;
 
@@ -51,13 +112,42 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
           </Pressable>
         </View>
       )}
+      {images.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+          {images.map((image, i) => (
+            <View key={image.uri}>
+              <Image source={{ uri: image.uri }} style={[styles.thumb, { backgroundColor: colors.surfaceStrong }]} contentFit="cover" />
+              <Pressable
+                onPress={() => setImages((current) => current.filter((_, j) => j !== i))}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove photo ${i + 1}`}
+                style={[styles.removeThumb, { backgroundColor: colors.text }]}>
+                <Icon name="close" size={12} color={colors.background} />
+              </Pressable>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+      {notice && <Text style={[styles.notice, { color: colors.danger }]}>{notice}</Text>}
       <View
         {...hoverProps}
         style={[styles.field, { backgroundColor: colors.surface, borderColor }, disabled && styles.disabled]}>
+        {!editing && (
+          <Pressable
+            onPress={attach}
+            disabled={!canAttach}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={images.length ? `Attach more photos (${images.length} of ${MAX_IMAGES})` : 'Attach photos'}
+            style={({ pressed }) => [styles.attach, { opacity: !canAttach ? 0.4 : pressed ? 0.6 : 1 }]}>
+            <Icon name="image" size={22} color={colors.textSecondary} />
+          </Pressable>
+        )}
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Message Nova"
+          placeholder={listening ? 'Listening…' : 'Message Nova'}
           placeholderTextColor={colors.textSecondary}
           multiline
           editable={!disabled}
@@ -79,45 +169,47 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
           style={[styles.input, noWebOutline, { color: colors.text, height }]}
           accessibilityLabel="Message"
         />
-        <SendButton busy={busy} canSend={canSend} onSend={send} onStop={onStop} />
+        <RoundButton
+          mode={mode}
+          active={mode !== 'send' || canSend}
+          onPress={{ stop: onStop, listening: () => (dictation.current ? dictation.current.stop() : endDictation()), send, mic: listen }[mode]}
+        />
       </View>
     </View>
   );
 }
 
-function SendButton({
-  busy,
-  canSend,
-  onSend,
-  onStop,
-}: {
-  busy: boolean;
-  canSend: boolean;
-  onSend: () => void;
-  onStop: () => void;
-}) {
+type Mode = 'stop' | 'listening' | 'send' | 'mic';
+
+const BUTTON: Record<Mode, { icon: IconName; label: string }> = {
+  stop: { icon: 'stop', label: 'Stop reply' },
+  listening: { icon: 'mic', label: 'Stop voice typing' },
+  send: { icon: 'send', label: 'Send message' },
+  mic: { icon: 'mic', label: 'Voice typing' },
+};
+
+function RoundButton({ mode, active, onPress }: { mode: Mode; active: boolean; onPress: () => void }) {
   const colors = useColors();
   const [hovered, setHovered] = useState(false);
-  const active = busy || canSend;
-  const background = busy ? colors.text : canSend ? colors.accent : colors.surfaceStrong;
+  const background =
+    mode === 'stop' ? colors.text : mode === 'listening' || (mode === 'send' && active) ? colors.accent : colors.surfaceStrong;
+  const color =
+    mode === 'stop' ? colors.background : mode === 'listening' || (mode === 'send' && active) ? colors.onAccent : colors.textSecondary;
+  const { icon, label } = BUTTON[mode];
 
   return (
     <Pressable
-      onPress={busy ? onStop : onSend}
+      onPress={onPress}
       disabled={!active}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
-      accessibilityLabel={busy ? 'Stop reply' : 'Send message'}
+      accessibilityLabel={label}
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: background, opacity: active && pressed ? 0.7 : active && hovered ? 0.85 : 1 },
       ]}>
-      {busy ? (
-        <Icon name="stop" size={16} color={colors.background} />
-      ) : (
-        <Icon name="send" size={18} color={canSend ? colors.onAccent : colors.textSecondary} />
-      )}
+      <Icon name={icon} size={mode === 'stop' ? 16 : 18} color={color} />
     </Pressable>
   );
 }
@@ -134,11 +226,16 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     borderRadius: 24,
     borderWidth: 1,
-    paddingLeft: Spacing.lg,
+    paddingLeft: Spacing.sm,
     paddingRight: 5,
     paddingVertical: 5,
   },
   disabled: { opacity: 0.6 },
+  attach: { width: 34, height: 36, marginBottom: (MIN_HEIGHT - 36) / 2, alignItems: 'center', justifyContent: 'center' },
+  thumbs: { gap: Spacing.sm, paddingHorizontal: Spacing.xs, paddingTop: 6, paddingBottom: Spacing.sm },
+  thumb: { width: 64, height: 64, borderRadius: Radius.md },
+  removeThumb: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  notice: { fontSize: 13, lineHeight: 18, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
   editBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
   editText: { flex: 1, fontSize: 13 },
   editCancel: { fontSize: 13, fontWeight: '700' },

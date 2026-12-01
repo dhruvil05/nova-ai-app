@@ -26,8 +26,14 @@ export interface ToolDefinition {
   inputSchema: Record<string, unknown>;
 }
 
+/** A photo as sent to a vision model. */
+export interface ImageInput {
+  mimeType: string;
+  base64: string;
+}
+
 export type ChatMessage =
-  | { role: 'user'; content: string }
+  | { role: 'user'; content: string; images?: ImageInput[] }
   | { role: 'assistant'; content: string; toolCalls?: ToolCall[] }
   /** The result of a tool call, as JSON text. Always follows the assistant message that asked for it. */
   | { role: 'tool'; toolCallId: string; name: string; content: string };

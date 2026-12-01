@@ -44,7 +44,14 @@ function toWire(messages: ChatMessage[], withTools: boolean) {
 
   for (const message of messages) {
     if (message.role === 'user') {
-      add('user', [{ type: 'text', text: message.content }]);
+      // Images go before the text, as Anthropic recommends.
+      add('user', [
+        ...(message.images ?? []).map((image) => ({
+          type: 'image',
+          source: { type: 'base64', media_type: image.mimeType, data: image.base64 },
+        })),
+        ...(message.content ? [{ type: 'text', text: message.content }] : []),
+      ]);
     } else if (message.role === 'assistant') {
       const blocks: Block[] = message.content ? [{ type: 'text', text: message.content }] : [];
       if (withTools) {

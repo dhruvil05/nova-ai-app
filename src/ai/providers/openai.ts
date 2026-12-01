@@ -28,7 +28,17 @@ function toWire(messages: ChatMessage[], withTools: boolean) {
   const wire: Record<string, unknown>[] = [];
   for (const message of messages) {
     if (message.role === 'user') {
-      wire.push({ role: 'user', content: message.content });
+      // With photos, the content becomes a list of parts: the text, then each image as a data URI.
+      const content = message.images?.length
+        ? [
+            ...(message.content ? [{ type: 'text', text: message.content }] : []),
+            ...message.images.map((image) => ({
+              type: 'image_url',
+              image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
+            })),
+          ]
+        : message.content;
+      wire.push({ role: 'user', content });
     } else if (message.role === 'assistant') {
       if (withTools && message.toolCalls?.length) {
         wire.push({

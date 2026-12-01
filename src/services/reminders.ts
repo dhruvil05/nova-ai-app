@@ -20,10 +20,15 @@ let loading: Promise<typeof NotificationsModule> | null = null;
 /**
  * expo-notifications' native code is only in app builds made after it was
  * added, not in an older development build or Expo Go. Importing it without
- * that code throws and logs an error, so check for two of its modules first.
+ * that code throws and logs an error, so check for the modules it loads
+ * straight away (Expo Go has the first two but not the third).
  */
 function nativeCodeAvailable() {
-  return !!requireOptionalNativeModule('ExpoPushTokenManager') && !!requireOptionalNativeModule('ExpoNotificationScheduler');
+  return (
+    !!requireOptionalNativeModule('ExpoPushTokenManager') &&
+    !!requireOptionalNativeModule('ExpoNotificationScheduler') &&
+    (process.env.EXPO_OS !== 'android' || !!requireOptionalNativeModule('ExpoTopicSubscriptionModule'))
+  );
 }
 
 /**

@@ -41,7 +41,7 @@ export default function ChatScreen() {
       if (m.role === 'user') {
         list.push({
           key: String(m.id),
-          bubble: { role: 'user', text: m.text, onEdit: i === lastUser && !busy ? () => setEditing(m) : undefined },
+          bubble: { role: 'user', text: m.text, images: m.images, onEdit: i === lastUser && !busy ? () => setEditing(m) : undefined },
         });
       } else if (m.role === 'assistant') {
         const results = toolResultsAfter(messages, i);
@@ -159,12 +159,12 @@ export default function ChatScreen() {
           onCancelEdit={() => setEditing(null)}
           busy={busy}
           disabled={needsSetup}
-          onSend={(text) => {
+          onSend={(text, images) => {
             if (editTarget) {
               setEditing(null);
               editLast(db, text);
             } else {
-              send(db, text);
+              send(db, text, images);
             }
           }}
           onStop={stop}

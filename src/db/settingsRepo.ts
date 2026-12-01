@@ -6,7 +6,9 @@ export type SettingKey =
   | 'recent_models'
   /** Custom instructions: what the user wants Nova to know about them, and how to reply. */
   | 'about_user'
-  | 'reply_style';
+  | 'reply_style'
+  /** Set once Nova has looked for songs on the phone, so it asks for permission only once by itself. */
+  | 'music_scanned';
 
 export async function getSetting(db: SQLiteDatabase, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>(

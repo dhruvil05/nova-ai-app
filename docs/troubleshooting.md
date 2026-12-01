@@ -8,6 +8,9 @@
 - [Can't reach Ollama or LM Studio](#cant-reach-ollama-or-lm-studio)
 - [Reminders arrive late](#reminders-arrive-late)
 - [Model replies without using tools](#model-replies-without-using-tools)
+- [Request fails after attaching a photo](#request-fails-after-attaching-a-photo)
+- [Voice typing doesn't work](#voice-typing-doesnt-work)
+- [Music finds no songs](#music-finds-no-songs)
 - [Known limitations](#known-limitations)
 
 ## EAS build fails at "Install dependencies"
@@ -32,6 +35,10 @@ For example `Cannot find native module 'ExpoPushTokenManager'`, or Nova saying a
 **Fix:** make and install a new development build ([installation.md](installation.md#install-a-development-build-on-your-phone)). Until then:
 - Reminders are unavailable.
 - Private notes stay locked: they fail closed, not open.
+- Attaching photos or voice typing says it needs a newer build.
+- Music says it needs a newer build.
+
+**Opened in Expo Go by mistake?** If the log says something is "unavailable in Expo Go", the phone opened Nova inside the Expo Go app. Nova needs its own development build: open the **Nova** app you installed from the EAS build page, and connect to the server from its launcher (or scan the QR code from inside it), not with Expo Go.
 
 ## Request failed (401)
 
@@ -52,6 +59,23 @@ Android delays reminders without the "Alarms & reminders" permission. Turn on **
 ## Model replies without using tools
 
 Replies show "no tool support" under them: the model rejected tool calls, so Nova answered without tools for the rest of the session. Choose a model that supports tool calling for actions like notes and reminders.
+
+## Request fails after attaching a photo
+
+An error ending in "This model may not accept photos" means the chosen model can't read images. Switch to one that can (tap the model name in the chat header), such as GPT-4o, Claude or Gemini; for Ollama, a vision model like `llava` or `gemma3`.
+
+## Voice typing doesn't work
+
+- **"Nova needs the microphone"**: allow the microphone for Nova in the phone's Settings → Apps → Nova → Permissions.
+- **"Speech recognition isn't available"**: Android's voice typing comes from Google's speech services. Check that the Google app is installed and enabled.
+- **"Needs an internet connection"**: most phones recognise speech online unless an offline language pack is downloaded.
+- **Wrong language**: Nova uses the phone's language. Change it in the phone's settings.
+
+## Music finds no songs
+
+- **Permission**: allow "Music and audio" for Nova in the phone's Settings → Apps → Nova → Permissions, then tap the refresh icon on the Music tab.
+- **Only songs Android has indexed** are found: files the phone treats as music, not ringtones, notifications or voice recordings. Songs just copied to the phone may take a moment to appear.
+- **Not on the phone at all?** Import the files with the download icon instead.
 
 ## Known limitations
 

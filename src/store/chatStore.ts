@@ -2,23 +2,26 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { create } from 'zustand';
 
 import { MAX_ROUNDS, runAgent, type AgentStep } from '@/ai/agent';
-import { isAbortError, type ChatMessage, type ProviderConfig } from '@/ai/llm';
-import { HISTORY_LIMIT, systemPrompt } from '@/ai/prompt';
+import { isAbortError, type ProviderConfig } from '@/ai/llm';
+import { toChatHistory } from '@/ai/history';
+import { systemPrompt } from '@/ai/prompt';
+import { updateSummary } from '@/ai/summary';
 import { suggestTitle } from '@/ai/title';
 import {
   addMessage,
   createConversation,
   deleteMessagesFrom,
+  getConversationSummary,
   listMessages,
   renameConversation,
   titleFrom,
-  toolResultsAfter,
   type Message,
   type MessageInput,
 } from '@/db/conversationsRepo';
 import { listMemories } from '@/db/memoriesRepo';
 import { getSetting } from '@/db/settingsRepo';
 import { confirm } from '@/lib/confirm';
+import type { ImageAttachment } from '@/services/attachments';
 
 import { activeProviderConfig } from './providerStore';
 
@@ -40,7 +43,8 @@ interface ChatState {
   streaming: Draft | null;
   error: string | null;
   open: (db: SQLiteDatabase, conversationId: number | null) => Promise<void>;
-  send: (db: SQLiteDatabase, text: string) => Promise<void>;
+  /** Sends a message: text, photos, or both. */
+  send: (db: SQLiteDatabase, text: string, images?: ImageAttachment[]) => Promise<void>;
   /** Asks for a reply again after a failed request. */
   retry: (db: SQLiteDatabase) => Promise<void>;
   /** Replaces the latest reply with a new one. */
@@ -56,32 +60,6 @@ interface ChatState {
 export function awaitsReply(messages: Message[]) {
   const last = messages[messages.length - 1];
   return last?.role === 'user' || last?.role === 'tool';
-}
-
-/**
- * The recent messages to send, in the provider-neutral format. Starts at a
- * user message, so a tool result is never cut off from the call that asked
- * for it, and gives every tool call a result, even one that never ran.
- */
-function toChatHistory(messages: Message[]): ChatMessage[] {
-  let start = Math.max(0, messages.length - HISTORY_LIMIT);
-  while (start > 0 && messages[start].role !== 'user') start--;
-
-  const history: ChatMessage[] = [];
-  for (let i = start; i < messages.length; i++) {
-    const message = messages[i];
-    if (message.role === 'user') {
-      history.push({ role: 'user', content: message.text });
-    } else if (message.role === 'assistant') {
-      history.push({ role: 'assistant', content: message.text, toolCalls: message.toolCalls });
-      const results = toolResultsAfter(messages, i);
-      for (const call of message.toolCalls ?? []) {
-        const result = results.get(call.id)?.result ?? { error: 'This tool call was stopped before it ran.' };
-        history.push({ role: 'tool', toolCallId: call.id, name: call.name, content: JSON.stringify(result) });
-      }
-    }
-  }
-  return history;
 }
 
 function toMessageInput(step: AgentStep, model: string): MessageInput {
@@ -154,15 +132,16 @@ export const useChatStore = create<ChatState>((set, get) => {
     const firstExchange = get().messages.filter((m) => m.role === 'user').length === 1;
 
     try {
-      const [memories, aboutUser, replyStyle] = await Promise.all([
+      const [memories, aboutUser, replyStyle, { summary }] = await Promise.all([
         listMemories(db),
         getSetting(db, 'about_user'),
         getSetting(db, 'reply_style'),
+        getConversationSummary(db, conversationId),
       ]);
       const { finished } = await runAgent({
         provider,
-        system: systemPrompt({ memories, instructions: { aboutUser, replyStyle } }),
-        history: toChatHistory(get().messages),
+        system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary }),
+        history: await toChatHistory(get().messages),
         context: { db, conversationId },
         signal,
         onDelta: (delta) => {
@@ -178,6 +157,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         set({ error: `Nova stopped after ${MAX_ROUNDS} rounds of tool use to avoid a loop. Ask again to carry on.` });
       }
       if (finished && firstExchange) void nameConversation(db, conversationId, provider);
+      // Older messages that no longer fit go into the chat's summary, in the background.
+      if (finished) void updateSummary(db, conversationId, provider);
     } catch (error) {
       if (isAbortError(error)) {
         // Stopped by the user: keep whatever text arrived.
@@ -195,17 +176,17 @@ export const useChatStore = create<ChatState>((set, get) => {
   }
 
   /**
-   * Deletes messages[from] and everything after it, adds `newText` as a user
-   * message if given, and asks for a new reply.
+   * Deletes messages[from] and everything after it, adds `newMessage` as a
+   * user message if given, and asks for a new reply.
    */
-  async function redo(db: SQLiteDatabase, from: number, newText?: string) {
+  async function redo(db: SQLiteDatabase, from: number, newMessage?: Pick<MessageInput, 'text' | 'images'>) {
     const { conversationId, messages, streaming } = get();
     if (conversationId === null || streaming !== null || from < 0 || from > messages.length) return;
     set({ streaming: EMPTY_DRAFT, error: null });
     try {
       if (from < messages.length) await deleteMessagesFrom(db, conversationId, messages[from].id);
       const kept = messages.slice(0, from);
-      if (newText !== undefined) kept.push(await addMessage(db, conversationId, { role: 'user', text: newText }));
+      if (newMessage) kept.push(await addMessage(db, conversationId, { role: 'user', ...newMessage }));
       set({ messages: kept });
     } catch (error) {
       set({ streaming: null, error: `Could not update the chat: ${error instanceof Error ? error.message : error}` });
@@ -226,18 +207,22 @@ export const useChatStore = create<ChatState>((set, get) => {
       set({ conversationId, messages, streaming: null, error: null });
     },
 
-    send: async (db, text) => {
+    send: async (db, text, images) => {
       const trimmed = text.trim();
-      if (!trimmed || get().streaming !== null) return;
+      if ((!trimmed && !images?.length) || get().streaming !== null) return;
       // Mark the request as in flight right away so a double tap cannot send twice.
       set({ streaming: EMPTY_DRAFT, error: null });
       let conversationId = get().conversationId;
       try {
         if (conversationId === null) {
-          conversationId = await createConversation(db, titleFrom(trimmed));
+          conversationId = await createConversation(db, titleFrom(trimmed || 'Photo'));
           set({ conversationId });
         }
-        const message = await addMessage(db, conversationId, { role: 'user', text: trimmed });
+        const message = await addMessage(db, conversationId, {
+          role: 'user',
+          text: trimmed,
+          images: images?.length ? images : undefined,
+        });
         set((s) => ({ messages: [...s.messages, message] }));
       } catch (error) {
         set({ streaming: null, error: `Could not save the message: ${error instanceof Error ? error.message : error}` });
@@ -261,8 +246,12 @@ export const useChatStore = create<ChatState>((set, get) => {
 
     editLast: async (db, text) => {
       const trimmed = text.trim();
-      const lastUser = get().messages.findLastIndex((m) => m.role === 'user');
-      if (trimmed && lastUser >= 0) await redo(db, lastUser, trimmed);
+      const messages = get().messages;
+      const lastUser = messages.findLastIndex((m) => m.role === 'user');
+      if (lastUser < 0) return;
+      // Editing changes the text; the message's photos stay attached.
+      const images = messages[lastUser].images;
+      if (trimmed || images?.length) await redo(db, lastUser, { text: trimmed, images });
     },
 
     stop: () => {

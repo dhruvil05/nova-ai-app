@@ -20,6 +20,16 @@ export function openTestDatabase(): SQLiteDatabase {
       const result = statement(sql).run(...params);
       return { lastInsertRowId: Number(result.lastInsertRowid), changes: Number(result.changes) };
     },
+    withTransactionAsync: async (task: () => Promise<void>) => {
+      db.exec('BEGIN');
+      try {
+        await task();
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
   };
   return database as unknown as SQLiteDatabase;
 }

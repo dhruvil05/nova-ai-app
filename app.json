@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nova",
     "slug": "newnova",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "newnova",
@@ -13,7 +13,11 @@
     },
     "android": {
       "package": "com.hz.nova",
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -46,7 +50,10 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "expo-speech-recognition",
+      "expo-audio",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

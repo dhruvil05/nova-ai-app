@@ -1,7 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
 import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { ImageAttachment } from '@/services/attachments';
 import { Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -11,6 +13,8 @@ import { ToolCard, type ToolCardProps } from './ToolCard';
 export interface MessageBubbleProps {
   role: 'user' | 'assistant';
   text: string;
+  /** Photos the user attached. */
+  images?: ImageAttachment[];
   model?: string;
   /** A reasoning model's thinking, shown folded above the answer. */
   reasoning?: string;
@@ -32,6 +36,7 @@ export interface MessageBubbleProps {
 export const MessageBubble = memo(function MessageBubble({
   role,
   text,
+  images,
   model,
   reasoning,
   tools,
@@ -53,12 +58,31 @@ export const MessageBubble = memo(function MessageBubble({
 
   if (role === 'user') {
     return (
-      <Pressable onLongPress={copy} style={styles.userRow}>
-        <View style={[styles.userBubble, { backgroundColor: colors.userBubble }]}>
-          <Text selectable style={[styles.userText, { color: colors.userBubbleText }]}>
-            {text}
-          </Text>
-        </View>
+      <Pressable onLongPress={text ? copy : undefined} style={styles.userRow}>
+        {!!images?.length && (
+          <View style={styles.userImages}>
+            {images.map((image) => (
+              <Image
+                key={image.uri}
+                source={{ uri: image.uri }}
+                style={[
+                  styles.userImage,
+                  { backgroundColor: colors.surfaceStrong },
+                  images.length === 1 && { width: 220, aspectRatio: image.width / image.height || 1 },
+                ]}
+                contentFit="cover"
+                accessibilityLabel="Attached photo"
+              />
+            ))}
+          </View>
+        )}
+        {!!text && (
+          <View style={[styles.userBubble, { backgroundColor: colors.userBubble }]}>
+            <Text selectable style={[styles.userText, { color: colors.userBubbleText }]}>
+              {text}
+            </Text>
+          </View>
+        )}
         {copied && <Text style={[styles.meta, { color: colors.textSecondary }]}>Copied</Text>}
         {onEdit && !copied && <ActionButton icon="edit" label="Edit message" onPress={onEdit} />}
       </Pressable>
@@ -157,6 +181,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   userText: { fontSize: 16, lineHeight: 22 },
+  userImages: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: Spacing.xs, maxWidth: 260 },
+  userImage: { width: 120, height: undefined, aspectRatio: 1, maxHeight: 300, borderRadius: Radius.lg },
   assistantRow: { paddingRight: Spacing.md, gap: Spacing.sm },
   meta: { fontSize: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -6 },

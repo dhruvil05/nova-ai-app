@@ -9,11 +9,13 @@ You talk to one assistant, and it does the work for you: it saves and finds your
 ## Key features
 
 - **AI chat** with any service: OpenAI, Anthropic, Gemini, OpenRouter, Groq, DeepSeek, Ollama, LM Studio or any OpenAI-compatible URL.
-- **Actions through tools**: notes, chat search, memory and reminders, with a card for every action and a confirmation before anything is deleted.
+- **Actions through tools**: notes, music, chat search, memory and reminders, with a card for every action and a confirmation before anything is deleted.
 - **Notes** with autosave and full-text search.
 - **Private notes** the AI can never see, locked behind fingerprint, face or screen lock.
 - **Long-term memory** and custom instructions that shape every reply.
 - **Rich replies**: Markdown with tables and copyable code, reasoning models' thinking, regenerate and edit.
+- **Music** from the phone's library and imported files, by song, artist or album, with lock-screen controls, shuffle and repeat.
+- **Photos** in chat for models that can see images, and **voice typing** with the mic button.
 
 ## Technology
 
@@ -28,12 +30,12 @@ Expo SDK 58 (React Native 0.88, React 19) · TypeScript · Expo Router · SQLite
       <br /><sub><b>Tools</b>: a card for every action</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/chat-markdown.png" width="250" alt="A reply with a comparison table, followed by a JavaScript code block with a Copy button" />
-      <br /><sub><b>Tables and code</b></sub>
+      <img src="docs/screenshots/notes-list.png" width="250" alt="The Notes tab with three notes, one written by Nova and marked AI, and a row saying one private note is hidden until unlocked" />
+      <br /><sub><b>Notes</b>, with private ones locked away</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/model-switcher.png" width="250" alt="The Choose model screen with recent models, provider chips and the model list of a local Ollama server" />
-      <br /><sub><b>Switch provider and model</b></sub>
+      <img src="docs/screenshots/chat-markdown.png" width="250" alt="A reply with a comparison table, followed by a JavaScript code block with a Copy button" />
+      <br /><sub><b>Tables and code</b></sub>
     </td>
   </tr>
 </table>

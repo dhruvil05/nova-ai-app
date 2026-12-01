@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { ToolCall } from '@/ai/llm';
+import type { ImageAttachment } from '@/services/attachments';
 
 export type Role = 'user' | 'assistant' | 'tool';
 
@@ -17,6 +18,8 @@ export interface Message {
   role: Role;
   /** What the user or assistant wrote. Empty for tool results. */
   text: string;
+  /** Photos the user attached. */
+  images?: ImageAttachment[];
   /** Model that wrote an assistant message. */
   model?: string;
   /** A reasoning model's thinking before it answered. */
@@ -124,6 +127,24 @@ export async function createConversation(db: SQLiteDatabase, title: string): Pro
   return result.lastInsertRowId;
 }
 
+/** The running summary of a chat's older messages, and the id of the last message it covers. */
+export interface ConversationSummary {
+  summary: string | null;
+  summaryUntil: number;
+}
+
+export async function getConversationSummary(db: SQLiteDatabase, id: number): Promise<ConversationSummary> {
+  const row = await db.getFirstAsync<{ summary: string | null; summary_until: number }>(
+    'SELECT summary, summary_until FROM conversations WHERE id = ?',
+    id
+  );
+  return { summary: row?.summary ?? null, summaryUntil: row?.summary_until ?? 0 };
+}
+
+export async function setConversationSummary(db: SQLiteDatabase, id: number, summary: string, summaryUntil: number) {
+  await db.runAsync('UPDATE conversations SET summary = ?, summary_until = ? WHERE id = ?', summary, summaryUntil, id);
+}
+
 export async function renameConversation(db: SQLiteDatabase, id: number, title: string) {
   await db.runAsync('UPDATE conversations SET title = ? WHERE id = ?', title, id);
 }
@@ -169,6 +190,22 @@ export async function listMessages(db: SQLiteDatabase, conversationId: number): 
     conversationId
   );
   return rows.map(toMessage);
+}
+
+/** Every stored photo that a message still refers to, so unused ones can be deleted. */
+export async function listImageUris(db: SQLiteDatabase): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{ content: string }>(
+    `SELECT content FROM messages WHERE role = 'user' AND content LIKE '%"images"%'`
+  );
+  const uris = new Set<string>();
+  for (const row of rows) {
+    try {
+      for (const image of (JSON.parse(row.content).images ?? []) as ImageAttachment[]) uris.add(image.uri);
+    } catch {
+      // A message that can't be read keeps nothing alive.
+    }
+  }
+  return uris;
 }
 
 /** Deletes a message and everything after it, to regenerate a reply or edit a message. */

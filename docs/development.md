@@ -31,8 +31,10 @@ Run lint, the typecheck and the tests before calling a change done.
 src/
 ├── app/                    # Screens; every file is a route (Expo Router)
 │   ├── _layout.tsx         # Root: theme, SQLite, providers, confirm dialog, lock on background
-│   ├── (tabs)/             # Bottom tabs: index.tsx (AI chat), notes.tsx (Notes)
+│   ├── (tabs)/             # Bottom tabs: index.tsx (AI chat), notes.tsx (Notes), music.tsx (Music)
 │   ├── note/[id].tsx       # Note editor with autosave
+│   ├── music/collection.tsx # An artist's or album's songs
+│   ├── player.tsx          # Full player: seek, shuffle, repeat, up next
 │   ├── conversations.tsx   # Past chats and search
 │   ├── settings.tsx        # Providers, model, instructions, memory, reminders, data
 │   ├── instructions.tsx    # Custom instructions
@@ -42,19 +44,20 @@ src/
 │   ├── llm.ts              # chat() and listModels()
 │   ├── providers/          # OpenAI-compatible and Anthropic adapters
 │   ├── agent.ts            # Tool-calling loop
-│   ├── tools/              # Tools, one file per group: notes, chats, memory, reminders
+│   ├── tools/              # Tools, one file per group: notes, music, chats, memory, reminders
 │   ├── prompt.ts           # System prompt
 │   ├── title.ts            # Chat titles
 │   ├── presets.ts          # Known services for the provider form
 │   ├── sse.ts, think.ts    # Stream parsing, <think> tag splitting
 │   └── types.ts            # Shared types
 ├── db/                     # migrate.ts and one repository per table
-├── services/               # reminders (expo-notifications)
+├── services/               # reminders, photo attachments, voice typing, music library, player
 ├── store/                  # Zustand: chat, providers, notes, privacy
 ├── components/             # Message bubbles, tool cards, note cards, composer, dialogs, Markdown
 ├── hooks/                  # useHover
 ├── lib/                    # Secure keys, confirm, unlock, navigation, formatting
 └── theme.ts                # Colours, spacing, radii
+modules/nova-media/         # Nova's own native module (Kotlin): songs and tags from Android
 test/                       # Jest tests and the SQLite test adapter
 docs/                       # This documentation and screenshots
 ```

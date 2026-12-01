@@ -16,12 +16,13 @@ export interface CustomInstructions {
   replyStyle?: string | null;
 }
 
-// Starting point from spec §8.3. Music and Files add their tool guidance as they arrive.
+// Starting point from spec §8.3. The Files tab adds its tool guidance when it arrives.
 export function systemPrompt({
   memories = [],
   instructions = {},
+  summary,
   now = new Date(),
-}: { memories?: Memory[]; instructions?: CustomInstructions; now?: Date } = {}) {
+}: { memories?: Memory[]; instructions?: CustomInstructions; summary?: string | null; now?: Date } = {}) {
   // Reminders are scheduled in the phone's own time, so the prompt uses it too.
   const date = now.toLocaleString('en-IN', {
     weekday: 'long',
@@ -39,6 +40,7 @@ export function systemPrompt({
     '- When the user asks you to remember something, or shares a lasting fact or preference about themselves, save it with the remember tool.',
     '- When the user asks you to note, write down or save something, use create_note. To answer questions about their notes, search_notes first, then get_note for the full text. To add to an existing note, use update_note with "append".',
     "- Some of the user's notes are private and hidden from you. If a search finds nothing, say you couldn't find it; never guess what a note says.",
+    '- To play music, call play_music with what the user asked for (song, artist or album) in one step; use search_music first only when they want to pick. Use control_playback to pause, resume or skip, and now_playing to say what is on. If no song matches, say so plainly and mention they can add songs in the Music tab.',
     '- The user may write in English, Hindi or Gujarati; reply in the language they used.',
     `- It is now ${date} (${localDateTime(now.getTime())}). The user's timezone is ${deviceTimeZone()}.`,
     '',
@@ -46,6 +48,7 @@ export function systemPrompt({
       ? ['What you remember about the user (id: fact):', ...memories.map((m) => `- ${m.id}: ${m.text}`)].join('\n')
       : 'You have not saved anything about the user yet.',
     ...customInstructions(instructions),
+    ...(summary?.trim() ? ['', 'Summary of earlier messages in this chat, which you can no longer see:', summary.trim()] : []),
   ].join('\n');
 }
 
@@ -59,3 +62,14 @@ function customInstructions({ aboutUser, replyStyle }: CustomInstructions): stri
 
 /** Number of recent messages sent with each request (spec §8.5). */
 export const HISTORY_LIMIT = 20;
+
+/**
+ * Index of the first message sent with a request: the last HISTORY_LIMIT,
+ * moved back to a user message so a tool result never loses the call that
+ * asked for it. Older messages are covered by the chat's summary instead.
+ */
+export function historyStart(messages: readonly { role: string }[]) {
+  let start = Math.max(0, messages.length - HISTORY_LIMIT);
+  while (start > 0 && messages[start].role !== 'user') start--;
+  return start;
+}

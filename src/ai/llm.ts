@@ -39,7 +39,17 @@ export async function chat(request: ChatRequest): Promise<ChatResult> {
 async function stream(request: ChatRequest): Promise<ChatResult> {
   const adapter = request.provider.kind === 'anthropic' ? anthropic : openai;
   const { url, headers, body } = adapter.buildChatRequest(request);
-  const response = await send(url, { method: 'POST', headers, body: JSON.stringify(body), signal: request.signal });
+  let response;
+  try {
+    response = await send(url, { method: 'POST', headers, body: JSON.stringify(body), signal: request.signal });
+  } catch (error) {
+    // Models without vision usually answer a photo with a bare 400, so say what's likely wrong.
+    const hasImages = request.messages.some((m) => m.role === 'user' && m.images?.length);
+    if (hasImages && error instanceof LlmError && [400, 415, 422].includes(error.status ?? 0)) {
+      throw new LlmError(`${error.message} This model may not accept photos; try one that can see images.`, error.status);
+    }
+    throw error;
+  }
   return adapter.readChatStream(response, request.onDelta);
 }
 

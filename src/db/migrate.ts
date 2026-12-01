@@ -85,6 +85,29 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       END;
     `);
   },
+  // 4: A running summary of each chat's older messages, which no longer fit in the context (spec §8.5).
+  async (db) => {
+    await db.execAsync(`
+      ALTER TABLE conversations ADD COLUMN summary TEXT;
+      ALTER TABLE conversations ADD COLUMN summary_until INTEGER NOT NULL DEFAULT 0; -- id of the last message summarised
+    `);
+  },
+  // 5: Music library index (spec §7): songs on the phone and files imported into Nova.
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS tracks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uri TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        artist TEXT,
+        album TEXT,
+        duration_ms INTEGER,
+        source TEXT NOT NULL,         -- 'device' | 'imported'
+        added_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS tracks_title ON tracks(title COLLATE NOCASE);
+    `);
+  },
 ];
 
 export async function migrate(db: SQLiteDatabase) {

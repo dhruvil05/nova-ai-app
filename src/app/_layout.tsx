@@ -4,7 +4,9 @@ import { Suspense, useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, useColorScheme, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { listImageUris } from '@/db/conversationsRepo';
 import { migrate } from '@/db/migrate';
+import { removeUnusedImages } from '@/services/attachments';
 import { initReminders } from '@/services/reminders';
 import { lockWhenBackgrounded } from '@/store/privacyStore';
 import { useProviderStore } from '@/store/providerStore';
@@ -34,6 +36,8 @@ export default function RootLayout() {
               <Stack.Screen name="models" options={{ title: 'Choose model' }} />
               <Stack.Screen name="instructions" options={{ title: 'Custom instructions' }} />
               <Stack.Screen name="note/[id]" options={{ title: '' }} />
+              <Stack.Screen name="music/collection" options={{ title: '' }} />
+              <Stack.Screen name="player" options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }} />
             </Stack>
           </LoadProviders>
         </SQLiteProvider>
@@ -50,6 +54,12 @@ function LoadProviders({ children }: { children: ReactNode }) {
   useEffect(() => {
     load(db);
   }, [db, load]);
+  useEffect(() => {
+    // Photos picked but never sent, or left by deleted chats, are removed once per start.
+    listImageUris(db)
+      .then(removeUnusedImages)
+      .catch(() => {});
+  }, [db]);
   return children;
 }
 
