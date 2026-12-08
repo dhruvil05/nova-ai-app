@@ -16,14 +16,19 @@ What you can do with Nova today. Nova has two tabs: **AI** (the assistant) and *
 
 - **Send a message** and the reply streams in. Tap **Stop** to end it early; the text so far is kept.
 - **Talk to Nova**: the waveform button in the chat header starts a spoken conversation. Nova listens (your words appear as you speak), sends what you said, and reads the reply aloud with a short, spoken-style answer, lowering any music while it listens and speaks. With **Hands-free** on, it listens again after each reply; say "stop" (or "bas", "ruko", "बस", "બસ") or stay quiet for 8 seconds to end. With it off, Nova answers one question and stops. **Skip** stops a reply being read; the **×** ends the conversation. The whole conversation is saved in the chat like typed messages.
+- **Home-screen widget** (Android): long-press the home screen → Widgets → Nova. **Talk to Nova** opens Nova already listening; **New note** opens an empty note.
 - **Wake word** (Android, Settings → Lock screen → Wake word): say "Jarvis" with the screen off and Nova chimes, comes up over the lock screen and starts a voice conversation; when it ends, Nova listens for the word again. Setup: create a free account at the [Picovoice Console](https://console.picovoice.ai/), paste your AccessKey, turn on **Listen for "Jarvis"**, and let Nova run without battery limits (the same screen has the shortcuts). A notification shows while it listens, with **Turn off**. Listening for the word happens on the phone; nothing is sent until you say it. After the phone restarts, tap the notification to turn it back on (Android doesn't let apps start the microphone by themselves at boot).
   - **Your own wake word**: in the Picovoice Console, open Porcupine, type a phrase such as "Hey Nova", choose English and Android, train it and download the `.ppn` file. On the same screen tap **Import your own wake word (.ppn)**; Nova takes the phrase from the file name and listens for it from then on. **Go back to "Jarvis"** removes it.
   - **Sensitivity**: Low (fewer accidental wake-ups), Medium, or High (hears you from further away, wakes by mistake more often).
+  - **While the phone is locked**: anyone holding the phone could say the wake word, so Nova shows only a small voice screen over the lock screen, not your tabs or chats. Music, reminders, new notes and general questions work straight away. For anything private (your notes, files, chats, memories or reminders) or to change or delete something, Nova says "Unlock your phone to continue" and shows the phone's own fingerprint, face or PIN prompt; once you unlock, it answers in full. If you don't, nothing private is read. **Unlock for full access** on the locked screen does the same.
+  - **Voice ID** (Settings → Lock screen → Wake word → Voice ID, Android 13 and later, uses the same AccessKey): tap **Set up Voice ID** and read the passage aloud for about 20 seconds. After that, when Nova recognises your voice while the phone is locked, it can read your notes, files, chats, memories and reminders for 2 minutes without unlocking. Changing or deleting anything still asks you to unlock. Someone else's voice ends it straight away. **Test my voice** shows how well it matches; **Strictness** sets how close a match must be. Your voice profile and recordings stay on the phone, and each recording is deleted as soon as it's checked.
   - **Keep Nova awake**: battery optimisation, Nova's app settings, and on Xiaomi, Samsung, OPPO/realme/OnePlus, vivo/iQOO and Huawei/Honor phones the extra steps for that brand.
 - **Read aloud**: the speaker button under any reply reads it aloud (music is lowered meanwhile); tap it again to stop.
 - **Voice typing**: with the message box empty, the round button is a microphone. Tap it and speak; your words appear in the box as you talk, pauses included, until you tap it again. Check the text, then send. Nova listens in the language set in Settings → Voice and asks for microphone permission the first time.
 - **Photos**: tap the photo button in the message box to attach up to 4 photos, with or without text. They're shrunk to at most 1568 pixels on the long side before sending, and the model must be one that can see images (for example GPT-4o, Claude or Gemini). Nova resends only the newest 4 photos in a chat; older ones are mentioned but not sent again. Editing a message keeps its photos.
-- **Markdown** replies render headings, lists, quotes, tables and code blocks. Code blocks have a **Copy** button and scroll sideways instead of wrapping.
+- **Back up and restore** (Settings → Back up and restore, Android): choose a password and Nova makes one file with your chats, notes (private ones too), memories, reminders, settings and the text of your files, locked with that password; save it to Drive, a computer or anywhere from the share sheet. To restore, choose the file and type its password: everything on the phone is replaced by the backup. Files themselves, photos, songs and API keys aren't included, so add your API keys again after restoring on a new phone. Without the password a backup can't be opened, by anyone.
+- **AI privacy** (Settings → AI privacy): choose what Nova's AI can use (notes, files, past chats, memories, reminders, music). **Private mode** sends nothing about you. **Hide sensitive numbers** (on by default) masks account, card and Aadhaar numbers to their last 4 digits and hides PAN numbers before anything is sent, except what you type yourself. **Ask before sending my things** asks each time the AI wants to read your notes, files, chats or reminders. **Sent to AI** lists every request: when, which provider and model, and what it carried. To keep one file away from the AI, open it in Files and tap **Hide from AI**.
+- **Markdown** replies render headings, lists, quotes, tables and code blocks. Code blocks have a **Copy** button and scroll sideways instead of wrapping. Tapping a link first shows where it goes and the full address, and opens it only if you tap **Open**; Nova opens only web, email and phone links.
 - **Regenerate** the latest reply, or **edit** your last message and send it again, with the buttons under them. Both re-run any actions in that reply, so regenerating a reply that set a reminder sets it again.
 - **Continue**: a reply that hit the length limit says so and offers to continue.
 - **Reasoning models** show their thinking folded above the answer.
@@ -33,8 +38,9 @@ What you can do with Nova today. Nova has two tabs: **AI** (the assistant) and *
 - **Long chats**: Nova sees the last 20 messages in full and keeps a short summary of older ones, so it still knows what was said earlier.
 
 <p>
+  <img src="screenshots/chat-welcome.png" width="250" alt="A new chat: How can I help?, with starter cards for notes, a reminder, music and files above the message box" />
   <img src="screenshots/chat-reasoning.png" width="250" alt="A weekend trip plan from a local reasoning model, with its thought process shown above the answer" />
-  <img src="screenshots/model-switcher.png" width="250" alt="The Choose model screen with recent models, provider chips and the model list of a local Ollama server" />
+  <img src="screenshots/model-switcher.png" width="250" alt="The Choose model screen with provider chips and the model list of a local Ollama server, the chosen model ticked" />
   <img src="screenshots/chats-search.png" width="250" alt="The Chats screen searching for car service, with matching chats and the text that matched" />
 </p>
 
@@ -53,6 +59,7 @@ Nova acts through tools. Each action shows as a card in the chat; tap a card to 
 | "Pause" / "Next song" / "Go back" / "Resume" | `control_playback` |
 | "What's playing?" | `now_playing` |
 | "Summarise my resume" / "What does the electricity bill say is due?" | `list_files`, then `read_file` |
+| "What is the notice period in my contract?" (a long file) | `list_files`, `search_file` for the right part, then `read_file` from there |
 | "Write a leave application and save it" | `save_file` (appears in Files, marked **AI**) |
 | "What did we talk about last week?" | `search_chats` |
 | "Remember that I prefer short answers" | `remember` |
@@ -84,7 +91,7 @@ Private notes are for things the AI must never see.
 If the phone has no screen lock at all, there's nothing to check against, so private notes are reachable without a prompt.
 
 <p>
-  <img src="screenshots/notes-list.png" width="250" alt="The Notes tab with three notes, one written by Nova and marked AI, and a row saying one private note is hidden until unlocked" />
+  <img src="screenshots/notes-list.png" width="250" alt="The Notes tab with two notes, one written by Nova and marked AI, and a row saying one private note is hidden, with Unlock" />
   <img src="screenshots/note-private.png" width="250" alt="A private note open in the editor, labelled Private · Nova can't see this note" />
 </p>
 
@@ -109,9 +116,11 @@ The **Files** tab keeps PDF, Word (.docx) and text files inside Nova, and reads 
 - **Import** with the download icon. Files are copied into Nova, so they stay available if the original is moved or deleted. Nova reads each file's text in the background; the list shows "Reading text…" until it's done.
 - **Search** by name or by words inside a file. Filter by All, Imported or From Nova (files the AI wrote, marked **AI**).
 - **Open** a file to see the text Nova read from it (the first 20,000 characters of very long files). **Open** shows a PDF or Word file in the phone's own viewer; **Share**, **Rename** and **Delete** do what they say.
-- **Scanned PDFs** are pictures of pages with no text inside, so Nova can't read them yet; the file says so. Reading text from images (OCR) is planned for a later version. Password-protected PDFs are reported too.
+- **Scanned PDFs and photos of documents** are read on the phone with text recognition (OCR), in English and Hindi; nothing is uploaded to read them. A long scan takes a little while: the file shows as being read until it's done. Up to 100 pages of a scan are read. Gujarati script isn't recognised yet. Password-protected PDFs are reported.
 
 Ask the AI about your files ("summarise my resume") or to save one ("write a leave application and save it"); see [What the AI can do for you](#what-the-ai-can-do-for-you). For a long file, Nova reads 20,000 characters at a time and says if it read only part.
+
+<img src="screenshots/file-page.png" width="250" alt="A file page for a leave application written by Nova, with Share, Rename, Hide from AI and Delete buttons above its text" />
 
 ## Personalising Nova
 
@@ -121,4 +130,7 @@ Ask the AI about your files ("summarise my resume") or to save one ("write a lea
 - **Memory** (Settings → Memory): facts Nova saved with `remember`. They're sent with every message; delete any you don't want.
 - **Exact reminder times** (Settings → Reminders): without Android's "Alarms & reminders" permission, reminders may arrive a few minutes late.
 
-<img src="screenshots/settings.png" width="250" alt="Settings with two AI providers, custom instructions and a remembered fact" />
+<p>
+  <img src="screenshots/settings.png" width="250" alt="Settings with the model, custom instructions, AI privacy and a remembered fact" />
+  <img src="screenshots/ai-privacy.png" width="250" alt="AI privacy: Private mode, a switch for each part of Nova the AI can use, Hide sensitive numbers and Ask before sending my things" />
+</p>

@@ -6,8 +6,11 @@ import { isStopCommand } from '@/lib/voiceCommands';
 import { startDictation, type Dictation } from '@/services/dictation';
 import { duckMusic } from '@/services/player';
 import { speak, stopSpeaking } from '@/services/speech';
+import { discardRecording, scoreRecording } from '@/services/voiceId';
 
 import { useChatStore } from './chatStore';
+import { useLockStore } from './lockStore';
+import { useVoiceIdStore } from './voiceIdStore';
 
 /**
  * In-app voice conversations (spec §9.1): listen to one sentence, send it
@@ -64,13 +67,19 @@ let dictation: Dictation | null = null;
 export const useVoiceStore = create<VoiceState>((set, get) => {
   const isCurrent = (id: number) => id === session && get().active;
 
-  /** Listens for one sentence. Resolves with what was said, or empty text after a silence. */
-  function listenOnce(id: number): Promise<{ text: string; error?: string }> {
+  /**
+   * Listens for one sentence. Resolves with what was said, or empty text
+   * after a silence, and with a recording of it when `record` is set.
+   */
+  function listenOnce(id: number, record = false): Promise<{ text: string; error?: string; audioUri?: string }> {
     return new Promise((resolve) => {
       let heard = '';
       let settled = false;
-      const finish = (result: { text: string; error?: string }) => {
-        if (settled) return;
+      const finish = (result: { text: string; error?: string; audioUri?: string }) => {
+        if (settled) {
+          discardRecording(result.audioUri);
+          return;
+        }
         settled = true;
         clearTimeout(silence);
         dictation = null;
@@ -84,12 +93,13 @@ export const useVoiceStore = create<VoiceState>((set, get) => {
       startDictation({
         language: get().language,
         continuous: false,
+        record,
         onText: (text) => {
           heard = text;
           clearTimeout(silence);
           if (isCurrent(id)) set({ heard: text });
         },
-        onEnd: (error) => finish({ text: heard.trim(), error }),
+        onEnd: (error, audioUri) => finish({ text: heard.trim(), error, audioUri }),
       })
         .then((started) => {
           if (settled || !isCurrent(id)) started.abort();
@@ -106,20 +116,43 @@ export const useVoiceStore = create<VoiceState>((set, get) => {
     return messages.slice(lastUser + 1).findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? '';
   }
 
+  /**
+   * While the phone is locked, checks whether the request was the owner's
+   * voice and trusts or stops trusting it. The recording is always deleted.
+   */
+  async function checkVoice(audioUri: string | undefined) {
+    if (!audioUri) return;
+    if (!useLockStore.getState().locked) {
+      discardRecording(audioUri);
+      return;
+    }
+    try {
+      const score = await scoreRecording(audioUri);
+      useLockStore.getState().trustVoice(score === null ? null : score >= useVoiceIdStore.getState().threshold);
+    } catch (error) {
+      // Can't check (no AccessKey, Picovoice refused it): not trusted; the fingerprint still works.
+      useLockStore.getState().trustVoice(false);
+      useVoiceIdStore.setState({ error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   async function converse(db: SQLiteDatabase, id: number) {
     duckMusic(true);
     try {
       while (isCurrent(id)) {
         set({ phase: 'listening', heard: '' });
-        const { text, error } = await listenOnce(id);
-        if (!isCurrent(id)) return;
-        if (error) {
-          set({ error });
+        // Locked, each request is recorded so Voice ID can check who is speaking.
+        const record = useLockStore.getState().locked && useVoiceIdStore.getState().ready();
+        const { text, error, audioUri } = await listenOnce(id, record);
+        if (!isCurrent(id) || error || !text || isStopCommand(text)) {
+          discardRecording(audioUri);
+          if (isCurrent(id) && error) set({ error });
           return;
         }
-        if (!text || isStopCommand(text)) return;
 
         set({ phase: 'thinking' });
+        await checkVoice(audioUri);
+        if (!isCurrent(id)) return;
         await useChatStore.getState().send(db, text, undefined, { voice: true });
         if (!isCurrent(id)) return;
         const chatError = useChatStore.getState().error;
@@ -247,4 +280,14 @@ export const useVoiceStore = create<VoiceState>((set, get) => {
 
     clearError: () => set({ error: null }),
   };
+});
+
+/** Said when the AI asks to unlock during a voice conversation, so it's clear what to do without looking. */
+export const UNLOCK_HINT = 'Unlock your phone to continue.';
+
+useLockStore.subscribe((now, before) => {
+  const voice = useVoiceStore.getState();
+  if (now.unlocking && !before.unlocking && voice.active) {
+    void speak(UNLOCK_HINT, { language: voice.language, rate: voice.rate, voice: voice.voiceId }).catch(() => {});
+  }
 });

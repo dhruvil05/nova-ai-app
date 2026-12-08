@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useVoiceStore, type VoicePhase } from '@/store/voiceStore';
-import { Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon } from './Icon';
 
@@ -23,11 +23,11 @@ export function VoiceBar() {
   const { end, skip, setHandsFree } = useVoiceStore.getState();
 
   return (
-    <View style={[styles.bar, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
-      <View style={[styles.card, { backgroundColor: colors.surface }]}>
-        <View style={[styles.orb, { backgroundColor: phase === 'listening' ? colors.accent : colors.surfaceStrong }]}>
+    <View style={[styles.bar, { backgroundColor: colors.background }]}>
+      <View style={[styles.card, { backgroundColor: colors.surface, boxShadow: colors.shadowStrong }]}>
+        <View style={[styles.orb, phase === 'listening' ? [GradientFill, styles.orbGlow] : { backgroundColor: colors.accentSoft }]}>
           {phase === 'thinking' ? (
-            <ActivityIndicator color={colors.textSecondary} />
+            <ActivityIndicator color={colors.accent} />
           ) : (
             <Icon name={phase === 'listening' ? 'mic' : 'voice'} size={24} color={phase === 'listening' ? colors.onAccent : colors.accent} />
           )}
@@ -54,7 +54,7 @@ export function VoiceBar() {
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="End voice conversation"
-          style={({ pressed }) => [styles.end, { backgroundColor: pressed ? colors.dangerSurface : colors.background }]}>
+          style={({ pressed }) => [styles.end, { backgroundColor: colors.dangerSurface }, pressed && { transform: [{ scale: 0.9 }] }]}>
           <Icon name="close" size={20} color={colors.danger} />
         </Pressable>
       </View>
@@ -64,7 +64,7 @@ export function VoiceBar() {
         accessibilityState={{ checked: handsFree }}
         accessibilityLabel="Hands-free: keep listening after each reply"
         style={styles.handsFree}>
-        <View style={[styles.toggle, { backgroundColor: handsFree ? colors.accent : colors.surfaceStrong }]}>
+        <View style={[styles.toggle, handsFree ? GradientFill : { backgroundColor: colors.surfaceStrong }]}>
           <View style={[styles.knob, { backgroundColor: colors.onAccent }, handsFree && styles.knobOn]} />
         </View>
         <Text style={[styles.handsFreeText, { color: colors.textSecondary }]}>
@@ -76,18 +76,19 @@ export function VoiceBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: { paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, paddingBottom: Spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, gap: Spacing.sm },
-  card: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderRadius: Radius.lg, padding: Spacing.md },
-  orb: { width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  bar: { paddingHorizontal: Spacing.md, paddingTop: Spacing.xs, paddingBottom: Spacing.md, gap: Spacing.sm },
+  card: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderRadius: Radius.xl, padding: Spacing.md },
+  orbGlow: { boxShadow: '0px 0px 0px 6px rgba(113, 88, 245, 0.18), 0px 6px 18px rgba(113, 88, 245, 0.45)' },
+  orb: { width: 52, height: 52, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   phase: { fontSize: 13, fontWeight: '600' },
   heard: { fontSize: 16, lineHeight: 22 },
   skip: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
   skipText: { fontSize: 15, fontWeight: '700' },
-  end: { width: 40, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  end: { width: 42, height: 42, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   handsFree: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.xs },
-  toggle: { width: 34, height: 20, borderRadius: 10, padding: 2, justifyContent: 'center' },
-  knob: { width: 16, height: 16, borderRadius: 8 },
-  knobOn: { transform: [{ translateX: 14 }] },
+  toggle: { width: 40, height: 24, borderRadius: 12, padding: 2, justifyContent: 'center' },
+  knob: { width: 20, height: 20, borderRadius: 10 },
+  knobOn: { transform: [{ translateX: 16 }] },
   handsFreeText: { fontSize: 13 },
 });

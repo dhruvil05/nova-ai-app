@@ -19,5 +19,7 @@ android {
 dependencies {
   // On-device wake word (spec §9.2). Free for personal use with a Picovoice AccessKey.
   implementation 'ai.picovoice:porcupine-android:4.0.2'
+  // On-device voice ID (speaker recognition), with the same AccessKey.
+  implementation 'ai.picovoice:eagle-android:3.0.2'
   implementation 'androidx.core:core-ktx:1.17.0'
 }

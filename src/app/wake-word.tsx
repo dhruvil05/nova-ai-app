@@ -1,12 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Chip, Field, Row, Section } from '@/components/ui';
+import { Button, Chip, Field, Row, Section, Toggle } from '@/components/ui';
+import { VoiceIdSection } from '@/components/VoiceIdSection';
 import { batteryGuideFor } from '@/lib/batteryGuide';
 import { confirm } from '@/lib/confirm';
 import { pickWakeWordFile, removeWakeWordFile } from '@/services/wakeWordFile';
+import { useVoiceIdStore } from '@/store/voiceIdStore';
 import { SENSITIVITIES, useWakeWordStore, WAKE_LABEL } from '@/store/wakeWordStore';
 import { Spacing, useColors } from '@/theme';
 
@@ -36,6 +38,7 @@ export default function WakeWordScreen() {
   useFocusEffect(
     useCallback(() => {
       void useWakeWordStore.getState().load(db);
+      void useVoiceIdStore.getState().load(db);
       // Coming back from the phone's battery settings shows the new state.
       setBatteryFree(NovaWakeWord?.isIgnoringBatteryOptimizations() ?? null);
     }, [db])
@@ -89,7 +92,7 @@ export default function WakeWordScreen() {
           title={`Listen for "${phrase}"`}
           subtitle={status}
           right={
-            <Switch
+            <Toggle
               value={enabled}
               disabled={!hasKey && !enabled}
               onValueChange={(on) => void (on ? useWakeWordStore.getState().enable(db) : useWakeWordStore.getState().disable(db))}
@@ -121,6 +124,8 @@ export default function WakeWordScreen() {
           ))}
         </View>
       </Section>
+
+      <VoiceIdSection hasKey={hasKey} />
 
       <Section
         title="Picovoice AccessKey"

@@ -7,14 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { MiniPlayer } from '@/components/MiniPlayer';
 import { TrackRow } from '@/components/TrackRow';
-import { Button, Chip, Field, IconButton } from '@/components/ui';
+import { Button, Chip, EmptyState, IconButton, SearchField, TabHeader } from '@/components/ui';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import { countTracks, listAlbums, listArtists, listTracks, type AlbumSummary, type ArtistSummary, type Track } from '@/db/tracksRepo';
 import { confirm } from '@/lib/confirm';
 import { findSongs } from '@/lib/musicMatch';
 import { importSongs, removeImported, scanDevice } from '@/services/musicLibrary';
 import { playTracks, stopPlayback, usePlayer } from '@/services/player';
-import { Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, Radius, Spacing, useColors } from '@/theme';
 
 type Tab = 'songs' | 'artists' | 'albums';
 
@@ -147,11 +147,10 @@ export default function MusicScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Music</Text>
-        {!isWeb && <IconButton icon="refresh" label="Look for songs on this phone again" onPress={scan} />}
-        <IconButton icon="download" label="Import audio files" onPress={importFiles} />
-      </View>
+      <TabHeader title="Music" subtitle={total ? `${total} ${total === 1 ? 'song' : 'songs'}` : undefined}>
+        {!isWeb && <IconButton icon="refresh" label="Look for songs on this phone again" variant="tonal" onPress={scan} />}
+        <IconButton icon="download" label="Import audio files" variant="tonal" onPress={importFiles} />
+      </TabHeader>
       <FlatList
         data={empty ? [] : items}
         keyExtractor={(item) =>
@@ -164,14 +163,7 @@ export default function MusicScreen() {
           <View style={styles.controls}>
             {!empty && (
               <>
-                <Field
-                  label="Search music"
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Song, artist or album"
-                  returnKeyType="search"
-                  right={query ? <IconButton icon="close" label="Clear search" color={colors.textSecondary} onPress={() => setQuery('')} /> : undefined}
-                />
+                <SearchField label="Search music" value={query} onChangeText={setQuery} placeholder="Songs, artists or albums" />
                 <View style={styles.chips}>
                   {TABS.map((t) => (
                     <Chip key={t.tab} label={t.label} selected={t.tab === tab} onPress={() => setTab(t.tab)} />
@@ -198,9 +190,9 @@ export default function MusicScreen() {
                 <Pressable
                   onPress={() => playTracks(tracks, { shuffle: true, startAt: Math.floor(Math.random() * tracks.length) })}
                   accessibilityRole="button"
-                  style={({ pressed }) => [styles.shuffle, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface }]}>
-                  <Icon name="shuffle" size={18} color={colors.accent} />
-                  <Text style={[styles.shuffleText, { color: colors.accent }]}>Shuffle</Text>
+                  style={({ pressed }) => [styles.shuffle, GradientFill, pressed && { transform: [{ scale: 0.95 }] }]}>
+                  <Icon name="shuffle" size={18} color="#ffffff" />
+                  <Text style={[styles.shuffleText, { color: '#ffffff' }]}>Shuffle all</Text>
                 </Pressable>
               </View>
             )}
@@ -208,17 +200,19 @@ export default function MusicScreen() {
         }
         ListEmptyComponent={
           empty ? (
-            <View style={styles.emptyBox}>
-              <Icon name="music" size={40} color={colors.textSecondary} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>No music yet</Text>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                {isWeb
+            <EmptyState
+              icon="music"
+              title="No music yet"
+              message={
+                isWeb
                   ? 'The web preview can’t read a phone’s music. Import an audio file to try the player.'
-                  : 'Nova plays the songs on this phone and audio files you import.'}
-              </Text>
-              {!isWeb && <Button title="Find songs on this phone" icon="search" onPress={scan} loading={busy === 'scan'} />}
-              <Button title="Import audio files" icon="download" variant="secondary" onPress={importFiles} loading={busy === 'import'} />
-            </View>
+                  : 'Nova plays the songs on this phone and audio files you import.'
+              }>
+              <View style={styles.emptyButtons}>
+                {!isWeb && <Button title="Find songs on this phone" icon="search" onPress={scan} loading={busy === 'scan'} />}
+                <Button title="Import audio files" icon="download" variant={isWeb ? 'primary' : 'secondary'} onPress={importFiles} loading={busy === 'import'} />
+              </View>
+            </EmptyState>
           ) : tracks ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing matches.</Text>
           ) : undefined
@@ -260,9 +254,9 @@ function GroupRow({ icon, title, subtitle, onPress }: { icon: 'artist' | 'album'
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}`}
-      style={({ pressed }) => [styles.group, pressed && { backgroundColor: colors.surface }]}>
-      <View style={[styles.groupIcon, { backgroundColor: colors.surface }]}>
-        <Icon name={icon} size={22} color={colors.textSecondary} />
+      style={({ pressed }) => [styles.group, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow }]}>
+      <View style={[styles.groupIcon, { backgroundColor: colors.accentSoft }]}>
+        <Icon name={icon} size={22} color={colors.accent} />
       </View>
       <View style={styles.groupText}>
         <Text style={[styles.groupTitle, { color: colors.text }]} numberOfLines={1}>
@@ -272,29 +266,25 @@ function GroupRow({ icon, title, subtitle, onPress }: { icon: 'artist' | 'album'
           {subtitle}
         </Text>
       </View>
-      <Icon name="chevronRight" size={18} color={colors.textSecondary} />
+      <Icon name="chevronRight" size={18} color={colors.textTertiary} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.lg, paddingRight: Spacing.sm, paddingVertical: Spacing.xs },
-  title: { flex: 1, fontSize: 24, fontWeight: '700' },
-  list: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.xl },
+  list: { paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: 6 },
   controls: { gap: Spacing.md, marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
   chips: { flexDirection: 'row', gap: Spacing.sm },
   status: { fontSize: 14, lineHeight: 20 },
   playRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   count: { fontSize: 14 },
-  shuffle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, borderRadius: Radius.pill, paddingHorizontal: Spacing.md, paddingVertical: 6 },
+  shuffle: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: Radius.pill, paddingHorizontal: Spacing.lg, paddingVertical: 9, boxShadow: '0px 4px 14px rgba(113, 88, 245, 0.35)' },
   shuffleText: { fontSize: 14, fontWeight: '700' },
-  emptyBox: { alignItems: 'center', gap: Spacing.md, marginTop: Spacing.xl * 2, paddingHorizontal: Spacing.xl },
-  emptyTitle: { fontSize: 18, fontWeight: '700' },
-  emptyText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  emptyButtons: { gap: Spacing.sm, alignItems: 'stretch' },
   empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15 },
-  group: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm, borderRadius: Radius.md },
-  groupIcon: { width: 44, height: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  group: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, borderRadius: Radius.lg },
+  groupIcon: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
   groupText: { flex: 1, gap: 2 },
   groupTitle: { fontSize: 16, fontWeight: '500' },
   groupSubtitle: { fontSize: 13 },

@@ -4,7 +4,7 @@ import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ImageAttachment } from '@/services/attachments';
-import { Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 import { Markdown } from './Markdown';
@@ -83,7 +83,7 @@ export const MessageBubble = memo(function MessageBubble({
           </View>
         )}
         {!!text && (
-          <View style={[styles.userBubble, { backgroundColor: colors.userBubble }]}>
+          <View style={[styles.userBubble, { ...GradientFill, backgroundColor: colors.userBubble }]}>
             <Text selectable style={[styles.userText, { color: colors.userBubbleText }]}>
               {text}
             </Text>
@@ -110,7 +110,7 @@ export const MessageBubble = memo(function MessageBubble({
       )}
       {tools?.map((tool) => <ToolCard key={tool.call.id} {...tool} />)}
       {cutOff && (
-        <View style={[styles.cutOff, { backgroundColor: colors.surface }]}>
+        <View style={[styles.cutOff, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
           <Text style={[styles.cutOffText, { color: colors.textSecondary }]}>This reply was cut off at the length limit.</Text>
           {onContinue && (
             <Pressable onPress={onContinue} accessibilityRole="button" hitSlop={8} style={styles.continue}>
@@ -146,7 +146,7 @@ function ActionButton({ icon, label, onPress, active }: { icon: IconName; label:
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.surface }]}>
+      style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.surfaceStrong }]}>
       <Icon name={icon} size={16} color={active ? colors.accent : colors.textSecondary} />
     </Pressable>
   );
@@ -163,7 +163,7 @@ function Reasoning({ text, thinking }: { text: string; thinking: boolean }) {
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         hitSlop={8}
-        style={styles.reasoningHeader}>
+        style={[styles.reasoningHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {thinking ? (
           <ActivityIndicator size="small" color={colors.textSecondary} />
         ) : (
@@ -173,7 +173,7 @@ function Reasoning({ text, thinking }: { text: string; thinking: boolean }) {
         <Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} color={colors.textSecondary} />
       </Pressable>
       {open && (
-        <Text selectable style={[styles.reasoningText, { color: colors.textSecondary, borderLeftColor: colors.border }]}>
+        <Text selectable style={[styles.reasoningText, { color: colors.textSecondary, borderLeftColor: colors.accentSoft }]}>
           {text.trim()}
         </Text>
       )}
@@ -184,10 +184,11 @@ function Reasoning({ text, thinking }: { text: string; thinking: boolean }) {
 const styles = StyleSheet.create({
   userRow: { alignItems: 'flex-end', paddingLeft: 48, gap: Spacing.xs },
   userBubble: {
-    borderRadius: Radius.lg,
-    borderBottomRightRadius: Radius.sm,
+    borderRadius: 22,
+    borderBottomRightRadius: 6,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
+    boxShadow: '0px 4px 14px rgba(113, 88, 245, 0.25)',
   },
   userText: { fontSize: 16, lineHeight: 22 },
   userImages: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: Spacing.xs, maxWidth: 260 },
@@ -196,12 +197,12 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -6 },
   footerMeta: { flexShrink: 1, marginLeft: 4 },
-  action: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  action: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   spinner: { alignSelf: 'flex-start', marginVertical: Spacing.xs },
   reasoning: { gap: Spacing.sm },
-  reasoningHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, alignSelf: 'flex-start' },
+  reasoningHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   reasoningTitle: { fontSize: 14, fontWeight: '500' },
-  reasoningText: { fontSize: 14, lineHeight: 20, borderLeftWidth: 2, paddingLeft: Spacing.md },
+  reasoningText: { fontSize: 14, lineHeight: 20, borderLeftWidth: 3, paddingLeft: Spacing.md },
   cutOff: {
     flexDirection: 'row',
     alignItems: 'center',

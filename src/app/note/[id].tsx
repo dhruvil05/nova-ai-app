@@ -3,9 +3,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Icon } from '@/components/Icon';
 import { noteTitle } from '@/components/NoteCard';
-import { Button, IconButton } from '@/components/ui';
+import { Badge, Button, EmptyState, IconButton } from '@/components/ui';
 import { createNote, deleteNote, getNote, updateNote, type Note } from '@/db/notesRepo';
 import { confirm } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
@@ -143,12 +142,11 @@ function NoteEditor({ initial }: { initial: Note | null }) {
     return (
       <>
         <Stack.Screen options={{ headerRight: () => null }} />
-        <View style={[styles.center, styles.lockedView, { backgroundColor: colors.background }]}>
-          <Icon name="lock" size={32} color={colors.accent} />
-          <Text style={[styles.lockedTitle, { color: colors.text }]}>This note is private</Text>
-          <Text style={[styles.lockedBody, { color: colors.textSecondary }]}>Unlock with your fingerprint, face or screen lock to read it.</Text>
-          {unlockError && <Text style={[styles.lockedBody, { color: colors.danger }]}>{unlockError}</Text>}
-          <Button title="Unlock" icon="lockOpen" onPress={() => tryUnlock()} />
+        <View style={[styles.center, { backgroundColor: colors.background }]}>
+          <EmptyState icon="lock" title="This note is private" message="Unlock with your fingerprint, face or screen lock to read it.">
+            {unlockError && <Text style={[styles.lockedBody, { color: colors.danger }]}>{unlockError}</Text>}
+            <Button title="Unlock" icon="lockOpen" onPress={() => tryUnlock()} />
+          </EmptyState>
         </View>
       </>
     );
@@ -178,27 +176,17 @@ function NoteEditor({ initial }: { initial: Note | null }) {
           value={draft.title}
           onChangeText={(title) => change({ title })}
           placeholder="Title"
-          placeholderTextColor={colors.textSecondary}
+          placeholderTextColor={colors.textTertiary}
           autoFocus={!initial}
           style={[styles.title, noWebOutline, { color: colors.text }]}
           accessibilityLabel="Title"
         />
         <View style={styles.meta}>
-          {draft.isPrivate && (
-            <View style={styles.metaItem}>
-              <Icon name="lock" size={13} color={colors.accent} />
-              <Text style={[styles.metaText, { color: colors.accent }]}>{"Private · Nova can't see this note"}</Text>
-            </View>
-          )}
-          {initial?.createdBy === 'ai' && (
-            <View style={styles.metaItem}>
-              <Icon name="sparkles" size={13} color={colors.textSecondary} />
-              <Text style={[styles.metaText, { color: colors.textSecondary }]}>Written by Nova</Text>
-            </View>
-          )}
+          {draft.isPrivate && <Badge label="Private · Nova can't see this note" icon="lock" tone="accent" />}
+          {initial?.createdBy === 'ai' && <Badge label="Written by Nova" icon="sparkles" />}
           {status && (
             <Text style={[styles.metaText, { color: status === 'failed' ? colors.danger : colors.textSecondary }]}>
-              {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : "Couldn't save"}
+              {status === 'saving' ? 'Saving…' : status === 'saved' ? '✓ Saved' : "Couldn't save"}
             </Text>
           )}
         </View>
@@ -206,7 +194,7 @@ function NoteEditor({ initial }: { initial: Note | null }) {
           value={draft.body}
           onChangeText={(body) => change({ body })}
           placeholder="Start writing…"
-          placeholderTextColor={colors.textSecondary}
+          placeholderTextColor={colors.textTertiary}
           multiline
           style={[styles.body, noWebOutline, { color: colors.text }]}
           accessibilityLabel="Note"
@@ -219,13 +207,10 @@ function NoteEditor({ initial }: { initial: Note | null }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  lockedView: { gap: Spacing.md, padding: Spacing.xl },
-  lockedTitle: { fontSize: 20, fontWeight: '700' },
   lockedBody: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   headerActions: { flexDirection: 'row' },
-  title: { fontSize: 22, fontWeight: '700', paddingVertical: Spacing.sm },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.6, paddingVertical: Spacing.sm },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.md, minHeight: 18, marginBottom: Spacing.sm },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 12 },
-  body: { flex: 1, fontSize: 16, lineHeight: 24, textAlignVertical: 'top', paddingBottom: Spacing.xl },
+  metaText: { fontSize: 12, fontWeight: '500' },
+  body: { flex: 1, fontSize: 17, lineHeight: 26, textAlignVertical: 'top', paddingBottom: Spacing.xl },
 });

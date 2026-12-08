@@ -5,8 +5,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FileRow } from '@/components/FileRow';
-import { Icon } from '@/components/Icon';
-import { Button, Chip, Field, IconButton } from '@/components/ui';
+import { Button, Chip, EmptyState, IconButton, SearchField, TabHeader } from '@/components/ui';
 import { listFiles, type FileAuthor, type FileSummary } from '@/db/filesRepo';
 import { importFiles } from '@/services/files';
 import { useFilesStore } from '@/store/filesStore';
@@ -79,10 +78,9 @@ export default function FilesScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Files</Text>
-        <IconButton icon="download" label="Import files" onPress={importNew} />
-      </View>
+      <TabHeader title="Files" subtitle={total ? `${total} ${total === 1 ? 'document' : 'documents'}` : undefined}>
+        <IconButton icon="download" label="Import files" variant="tonal" onPress={importNew} />
+      </TabHeader>
       <FlatList
         data={empty ? [] : (files ?? [])}
         keyExtractor={(file) => String(file.id)}
@@ -93,14 +91,7 @@ export default function FilesScreen() {
           <View style={styles.controls}>
             {files !== null && !empty && (
               <>
-                <Field
-                  label="Search files"
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="A name or words inside"
-                  returnKeyType="search"
-                  right={query ? <IconButton icon="close" label="Clear search" color={colors.textSecondary} onPress={() => setQuery('')} /> : undefined}
-                />
+                <SearchField label="Search files" value={query} onChangeText={setQuery} placeholder="Search names or words inside" />
                 <View style={styles.chips}>
                   {FILTERS.map((f) => (
                     <Chip key={f.filter} label={f.label} selected={f.filter === filter} onPress={() => setFilter(f.filter)} />
@@ -116,14 +107,12 @@ export default function FilesScreen() {
         }
         ListEmptyComponent={
           empty ? (
-            <View style={styles.emptyBox}>
-              <Icon name="folder" size={40} color={colors.textSecondary} />
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>No files yet</Text>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                Import PDF, Word and text files. Nova reads their text, so you can ask the AI about them.
-              </Text>
+            <EmptyState
+              icon="folder"
+              title="No files yet"
+              message="Import PDF, Word and text files, or photos of documents. Nova reads their text, even from scans, so you can ask the AI about them.">
               <Button title="Import files" icon="download" onPress={importNew} loading={importing} />
-            </View>
+            </EmptyState>
           ) : files ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
               {query.trim() ? 'No files match.' : filter === 'ai' ? 'Nova hasn’t written any files yet.' : 'No files here.'}
@@ -138,14 +127,9 @@ export default function FilesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.lg, paddingRight: Spacing.sm, paddingVertical: Spacing.xs },
-  title: { flex: 1, fontSize: 24, fontWeight: '700' },
-  list: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, gap: Spacing.sm },
+  list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: Spacing.md },
   controls: { gap: Spacing.md, marginBottom: Spacing.xs },
   chips: { flexDirection: 'row', gap: Spacing.sm },
   status: { fontSize: 14, lineHeight: 20 },
-  emptyBox: { alignItems: 'center', gap: Spacing.md, marginTop: Spacing.xl * 2, paddingHorizontal: Spacing.xl },
-  emptyTitle: { fontSize: 18, fontWeight: '700' },
-  emptyText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15 },
 });

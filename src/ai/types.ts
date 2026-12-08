@@ -55,6 +55,8 @@ export interface ChatRequest {
   /** Called with each new piece of text as the reply streams in. */
   onDelta: (delta: StreamDelta) => void;
   signal?: AbortSignal;
+  /** The user messages are what the user typed, so hiding numbers leaves them as they are. */
+  keepUserText?: boolean;
 }
 
 /**

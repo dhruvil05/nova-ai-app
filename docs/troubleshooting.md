@@ -14,6 +14,8 @@
 - [The wake word doesn't respond](#the-wake-word-doesnt-respond)
 - [Music finds no songs](#music-finds-no-songs)
 - [A file's text can't be read](#a-files-text-cant-be-read)
+- [Nova won't open after updating](#nova-wont-open-after-updating)
+- [A backup won't restore](#a-backup-wont-restore)
 - [Known limitations](#known-limitations)
 
 ## EAS build fails at "Install dependencies"
@@ -82,7 +84,8 @@ An error ending in "This model may not accept photos" means the chosen model can
 
 ## A file's text can't be read
 
-- **"Looks like a scanned PDF"**: the PDF is pictures of pages, with no text inside. Reading text from images (OCR) is planned for a later version.
+- **"No text found, even reading the page images"**: the scan or photo is too blurry, too small, or in a script Nova can't read yet (it reads English and Hindi, not Gujarati). Scan again in good light, flat and in focus.
+- **"Reading text from scans needs Nova 0.6.0 or newer"**: install the latest build, then delete and import the file again.
 - **"Password-protected"**: Nova can't open PDFs that need a password. Save an unlocked copy and import that.
 - **Old Word files (.doc)** aren't supported, only .docx. Save the document as .docx first.
 - **"No app on this phone can open…"**: install a PDF or Word viewer, or use Share to send the file to an app that can open it.
@@ -99,8 +102,22 @@ An error ending in "This model may not accept photos" means the chosen model can
 - **After a restart**: Android doesn't let apps start the microphone at boot. Tap the "Turn back on" notification, or just open Nova.
 - **Nova doesn't come up over the lock screen**: on Android 14 and later, allow full-screen notifications for Nova (phone Settings → Apps → Nova → Notifications, or Special app access → Full-screen notifications). Otherwise tap the "Nova heard you" notification.
 - **"This file is for iPhone" / "Porcupine 3" / "English"** when importing a wake word: download the file again from the Picovoice Console for English, Android and the latest Porcupine version.
+- **"Unlock your phone to continue"**: the phone was locked, so Nova kept your notes, files, chats and memories hidden. Unlock with fingerprint, face or PIN when the prompt appears and Nova answers in full. If no prompt appears, tap **Unlock for full access**.
+- **Voice ID doesn't recognise you**: tap **Test my voice** in Settings → Lock screen → Wake word → Voice ID. A low score usually means a noisy room or a short reply; speak a full sentence, or **Record again** somewhere quiet, or set **Strictness** to Relaxed. If the screen says Voice ID needs Android 13, the phone can't save the speech it hears, so Nova can't check the voice.
+- **"Picovoice refused this AccessKey" when setting up Voice ID**: Eagle (speaker recognition) may not be included in your Picovoice plan. Check the Picovoice Console.
 - **Wakes up by mistake, or misses you**: change Sensitivity on the Wake word screen.
 - **The listening notification is missing**: allow notifications for Nova; the wake word works without it, but you can't see or stop it from there.
+
+## Nova won't open after updating
+
+- **"This build of Nova can't encrypt its database"**: the build was made without SQLCipher (`useSQLCipher` in `app.json`). Nova refuses to store your data unencrypted, and your old data is kept. Install a build made from this version's `app.json`.
+- **"Nova's database can't be opened with this phone's key"**: the key in the phone's secure storage no longer matches the database, for example after restoring the phone. The data can't be read without it; clearing Nova's storage starts again empty.
+
+## A backup won't restore
+
+- **"Wrong password, or this isn't a Nova backup"**: the password must be exactly the one used when the backup was made. There's no way to recover a forgotten one.
+- **"Made by a newer Nova"**: update Nova on this phone first.
+- After restoring, files and photos from the old phone show but don't open: backups hold their text, not the files. Import them again.
 
 ## Known limitations
 

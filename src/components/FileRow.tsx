@@ -6,9 +6,10 @@ import { formatDate, formatSize } from '@/lib/format';
 import { Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
+import { Badge } from './ui';
 
-export const KIND_ICON: Record<FileKind, IconName> = { pdf: 'filePdf', docx: 'fileWord', txt: 'fileText', other: 'fileText' };
-export const KIND_LABEL: Record<FileKind, string> = { pdf: 'PDF', docx: 'Word', txt: 'Text', other: 'File' };
+export const KIND_ICON: Record<FileKind, IconName> = { pdf: 'filePdf', docx: 'fileWord', txt: 'fileText', image: 'image', other: 'fileText' };
+export const KIND_LABEL: Record<FileKind, string> = { pdf: 'PDF', docx: 'Word', txt: 'Text', image: 'Photo', other: 'File' };
 
 /** "PDF · 2.4 MB · 14 pages · 3 Dec", leaving out what isn't known. */
 export function fileDetails(file: FileSummary) {
@@ -30,8 +31,12 @@ export const FileRow = memo(function FileRow({ file, onPress }: { file: FileSumm
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${file.name}, ${fileDetails(file)}${file.createdBy === 'ai' ? ', written by Nova' : ''}`}
-      style={({ pressed }) => [styles.card, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface }]}>
-      <View style={[styles.icon, { backgroundColor: colors.background }]}>
+      style={({ pressed }) => [
+        styles.card,
+        { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow },
+        pressed && { transform: [{ scale: 0.985 }] },
+      ]}>
+      <View style={[styles.icon, { backgroundColor: file.kind === 'pdf' ? colors.dangerSurface : colors.accentSoft }]}>
         <Icon name={KIND_ICON[file.kind]} size={22} color={file.kind === 'pdf' ? colors.danger : colors.accent} />
       </View>
       <View style={styles.text}>
@@ -39,12 +44,7 @@ export const FileRow = memo(function FileRow({ file, onPress }: { file: FileSumm
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {file.name}
           </Text>
-          {file.createdBy === 'ai' && (
-            <View style={[styles.badge, { backgroundColor: colors.surfaceStrong }]}>
-              <Icon name="sparkles" size={12} color={colors.accent} />
-              <Text style={[styles.badgeText, { color: colors.accent }]}>AI</Text>
-            </View>
-          )}
+          {file.createdBy === 'ai' && <Badge label="AI" icon="sparkles" tone="accent" />}
         </View>
         <Text style={[styles.details, { color: colors.textSecondary }]} numberOfLines={1}>
           {fileDetails(file)}
@@ -66,13 +66,11 @@ export const FileRow = memo(function FileRow({ file, onPress }: { file: FileSumm
 });
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: Spacing.md, borderRadius: Radius.md, padding: Spacing.md, alignItems: 'flex-start' },
-  icon: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  card: { flexDirection: 'row', gap: Spacing.md, borderRadius: Radius.lg, padding: Spacing.md, alignItems: 'center' },
+  icon: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   name: { flex: 1, fontSize: 16, fontWeight: '600' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: Radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
   details: { fontSize: 13 },
   status: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   statusText: { fontSize: 13, lineHeight: 18 },

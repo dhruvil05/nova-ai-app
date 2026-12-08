@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { NoteCard } from '@/components/NoteCard';
-import { Chip, Field, IconButton } from '@/components/ui';
+import { Button, Chip, EmptyState, IconButton, SearchField, TabHeader } from '@/components/ui';
 import { countPrivateNotes, listNotes, searchNotes, type Note, type NoteFilter } from '@/db/notesRepo';
 import { useNotesStore } from '@/store/notesStore';
 import { usePrivacyStore } from '@/store/privacyStore';
@@ -84,11 +84,10 @@ export default function NotesScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Notes</Text>
-        {unlocked && privateCount > 0 && <IconButton icon="lock" label="Lock private notes" onPress={lock} />}
-        <IconButton icon="add" label="New note" onPress={() => openNote('new')} />
-      </View>
+      <TabHeader title="Notes">
+        {unlocked && privateCount > 0 && <IconButton icon="lock" label="Lock private notes" variant="tonal" onPress={lock} />}
+        <IconButton icon="add" label="New note" variant="filled" onPress={() => openNote('new')} />
+      </TabHeader>
       <FlatList
         data={visibleNotes ?? []}
         keyExtractor={(note) => String(note.id)}
@@ -97,14 +96,7 @@ export default function NotesScreen() {
         keyboardDismissMode="on-drag"
         ListHeaderComponent={
           <View style={styles.controls}>
-            <Field
-              label="Search notes"
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Words from a title or note"
-              returnKeyType="search"
-              right={query ? <IconButton icon="close" label="Clear search" color={colors.textSecondary} onPress={() => setQuery('')} /> : undefined}
-            />
+            <SearchField label="Search notes" value={query} onChangeText={setQuery} placeholder="Search titles and notes" />
             <View style={styles.chips}>
               {FILTERS.map((f) => (
                 <Chip key={f.filter} label={f.label} selected={f.filter === filter} onPress={() => chooseFilter(f.filter)} />
@@ -115,7 +107,7 @@ export default function NotesScreen() {
                 onPress={() => unlockThen()}
                 accessibilityRole="button"
                 accessibilityLabel={`Unlock ${privateCount} private ${privateCount === 1 ? 'note' : 'notes'}`}
-                style={({ pressed }) => [styles.locked, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface }]}>
+                style={({ pressed }) => [styles.locked, { backgroundColor: pressed ? colors.surfaceStrong : colors.accentSoft }]}>
                 <Icon name="lock" size={18} color={colors.accent} />
                 <Text style={[styles.lockedText, { color: colors.text }]}>
                   {privateCount} private {privateCount === 1 ? 'note' : 'notes'} hidden
@@ -128,9 +120,15 @@ export default function NotesScreen() {
         }
         ListEmptyComponent={
           visibleNotes && !hidden ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              {query.trim() ? 'No notes match.' : filter === 'private' ? 'No private notes.' : 'No notes yet. Tap + to write one.'}
-            </Text>
+            query.trim() || filter !== 'all' ? (
+              <Text style={[styles.empty, { color: colors.textSecondary }]}>
+                {query.trim() ? 'No notes match.' : filter === 'private' ? 'No private notes.' : 'No public notes.'}
+              </Text>
+            ) : (
+              <EmptyState icon="notes" title="No notes yet" message="Write ideas, lists and reminders. Nova can read, search and write notes for you too.">
+                <Button title="Write a note" icon="add" onPress={() => openNote('new')} />
+              </EmptyState>
+            )
           ) : undefined
         }
         renderItem={({ item }) => <NoteCard note={item} onPress={() => openNote(item.id)} />}
@@ -141,9 +139,7 @@ export default function NotesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.lg, paddingRight: Spacing.sm, paddingVertical: Spacing.xs },
-  title: { flex: 1, fontSize: 24, fontWeight: '700' },
-  list: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, gap: Spacing.sm },
+  list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: Spacing.md },
   controls: { gap: Spacing.md, marginBottom: Spacing.xs },
   chips: { flexDirection: 'row', gap: Spacing.sm },
   locked: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.md, padding: Spacing.lg },

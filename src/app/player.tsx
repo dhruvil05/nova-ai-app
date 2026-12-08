@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { SeekBar } from '@/components/SeekBar';
 import { trackSubtitle, TrackRow } from '@/components/TrackRow';
 import { next, playAt, previous, seekTo, setRepeat, setShuffle, togglePlay, usePlayer, type RepeatMode } from '@/services/player';
-import { Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, Radius, Spacing, Type, useColors } from '@/theme';
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
 const REPEAT_LABEL: Record<RepeatMode, string> = { off: 'Repeat is off', all: 'Repeating the queue', one: 'Repeating this song' };
@@ -50,8 +50,8 @@ export default function PlayerScreen() {
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <View style={styles.header}>
-              <View style={[styles.art, { backgroundColor: colors.surface }]}>
-                <Icon name="music" size={96} color={colors.accent} />
+              <View style={[styles.art, GradientFill]}>
+                <Icon name="music" size={110} color="rgba(255, 255, 255, 0.92)" />
               </View>
               <View style={styles.titles}>
                 <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
@@ -74,7 +74,7 @@ export default function PlayerScreen() {
                   onPress={togglePlay}
                   accessibilityRole="button"
                   accessibilityLabel={playing ? 'Pause' : 'Play'}
-                  style={({ pressed }) => [styles.play, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
+                  style={({ pressed }) => [styles.play, GradientFill, pressed && { transform: [{ scale: 0.94 }] }]}>
                   <Icon name={playing ? 'pause' : 'play'} size={36} color={colors.onAccent} />
                 </Pressable>
                 <Control icon="skipNext" label="Next song" onPress={next} />
@@ -85,7 +85,7 @@ export default function PlayerScreen() {
                   onPress={() => setRepeat(NEXT_REPEAT[repeat])}
                 />
               </View>
-              {upcoming.length > 0 && <Text style={[styles.section, { color: colors.text }]}>Up next</Text>}
+              {upcoming.length > 0 && <Text style={[Type.caption, styles.section, { color: colors.textSecondary }]}>Up next</Text>}
             </View>
           }
           renderItem={({ item, index: i }) => <TrackRow track={item} onPress={() => playAt(index + 1 + i)} />}
@@ -103,7 +103,7 @@ function Control({ icon, label, onPress }: { icon: IconName; label: string; onPr
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.control, pressed && { backgroundColor: colors.surface }]}>
+      style={({ pressed }) => [styles.control, pressed && { backgroundColor: colors.surfaceStrong }]}>
       <Icon name={icon} size={34} color={colors.text} />
     </Pressable>
   );
@@ -119,7 +119,7 @@ function Toggle({ icon, label, on, onPress }: { icon: IconName; label: string; o
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: on }}
-      style={({ pressed }) => [styles.toggle, pressed && { backgroundColor: colors.surface }]}>
+      style={({ pressed }) => [styles.toggle, on && { backgroundColor: colors.accentSoft }, pressed && { backgroundColor: colors.surfaceStrong }]}>
       <Icon name={icon} size={24} color={on ? colors.accent : colors.textSecondary} />
       <View style={[styles.dot, { backgroundColor: on ? colors.accent : 'transparent' }]} />
     </Pressable>
@@ -135,14 +135,14 @@ const styles = StyleSheet.create({
   nothingText: { fontSize: 15 },
   list: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.xl },
   header: { gap: Spacing.lg, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
-  art: { alignSelf: 'center', width: '82%', maxWidth: 340, aspectRatio: 1, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.md },
+  art: { alignSelf: 'center', width: '82%', maxWidth: 340, aspectRatio: 1, borderRadius: Radius.xl, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.md, boxShadow: '0px 18px 40px rgba(91, 76, 240, 0.4)' },
   titles: { gap: Spacing.xs },
-  title: { fontSize: 22, fontWeight: '700' },
+  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   subtitle: { fontSize: 15 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  play: { width: 72, height: 72, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 76, height: 76, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 24px rgba(113, 88, 245, 0.45)' },
   control: { width: 56, height: 56, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
   dot: { width: 4, height: 4, borderRadius: 2 },
-  section: { fontSize: 17, fontWeight: '700', marginTop: Spacing.sm },
+  section: { marginTop: Spacing.md },
 });

@@ -32,6 +32,7 @@ export const reminderTools: Tool[] = [
       required: ['text'],
     },
     icon: 'reminder',
+    lockedOk: true,
     label: (input, result) =>
       result ? `Reminder set for ${shown(result.when)}: ${shown(input.text)}` : `Setting a reminder: ${shown(input.text)}`,
     run: async (input) => {
@@ -62,6 +63,7 @@ export const reminderTools: Tool[] = [
     description: 'Lists the reminders that are scheduled and have not fired yet, soonest first, with their ids.',
     inputSchema: { type: 'object', properties: {} },
     icon: 'reminder',
+    readsOnly: true,
     label: (_input, result) =>
       result ? `Checked reminders · ${result.count === 0 ? 'none scheduled' : `${result.count} scheduled`}` : 'Checking reminders',
     run: async () => {

@@ -21,7 +21,11 @@ export type SettingKey =
   | 'wake_word_custom_path'
   | 'wake_word_custom_phrase'
   /** How easily the wake word triggers, 0 to 1. */
-  | 'wake_word_sensitivity';
+  | 'wake_word_sensitivity'
+  /** Voice ID: how closely a voice must match the owner's to be trusted while the phone is locked, 0 to 1. */
+  | 'voice_id_threshold'
+  /** JSON AiPrivacy (src/ai/privacy.ts): areas kept from the AI, hidden numbers, asking first, private mode. */
+  | 'ai_privacy';
 
 export async function getSetting(db: SQLiteDatabase, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>(

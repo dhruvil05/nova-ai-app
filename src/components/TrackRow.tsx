@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Track } from '@/db/tracksRepo';
 import { formatDuration } from '@/lib/format';
-import { Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon } from './Icon';
 
@@ -32,9 +32,9 @@ export const TrackRow = memo(function TrackRow({
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${track.title}, ${subtitle}${current ? ', playing now' : ''}`}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
-      <View style={[styles.art, { backgroundColor: current ? colors.accent : colors.surface }]}>
-        <Icon name="music" size={20} color={current ? colors.onAccent : colors.textSecondary} />
+      style={({ pressed }) => [styles.row, (pressed || current) && { backgroundColor: current ? colors.accentSoft : colors.surfaceStrong }]}>
+      <View style={[styles.art, current ? GradientFill : { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+        <Icon name={current ? 'voice' : 'music'} size={20} color={current ? colors.onAccent : colors.accent} />
       </View>
       <View style={styles.text}>
         <Text style={[styles.title, { color: current ? colors.accent : colors.text }]} numberOfLines={1}>
@@ -53,9 +53,9 @@ export const TrackRow = memo(function TrackRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm, borderRadius: Radius.md },
-  art: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  art: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '500' },
+  title: { fontSize: 16, fontWeight: '600' },
   subtitle: { fontSize: 13 },
   duration: { fontSize: 13, fontVariant: ['tabular-nums'] },
 });

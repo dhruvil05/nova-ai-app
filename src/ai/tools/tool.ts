@@ -12,6 +12,8 @@ export interface ToolContext {
   db: SQLiteDatabase;
   /** The chat the request came from. */
   conversationId: number;
+  /** Set while the phone is locked: asks the owner to unlock it, true once they have. */
+  unlock?: () => Promise<boolean>;
 }
 
 /** What to ask the user before a destructive tool runs. */
@@ -28,6 +30,13 @@ export interface ConfirmPrompt {
  */
 export interface Tool extends ToolDefinition {
   icon: IconName;
+  /**
+   * Safe while the phone is locked and anyone could be talking to Nova:
+   * reads nothing private and changes nothing that's already there.
+   */
+  lockedOk?: boolean;
+  /** Only reads. Locked with the owner's voice recognised, these run; anything that changes things needs an unlock. */
+  readsOnly?: boolean;
   /** One line for the card in the chat. `result` is undefined while the tool runs or if it failed. */
   label: (input: ToolInput, result?: ToolResult) => string;
   /** For destructive tools: what to ask first. Resolving null runs the tool without asking. */

@@ -74,6 +74,8 @@ export const musicTools: Tool[] = [
       required: ['query'],
     },
     icon: 'music',
+    readsOnly: true,
+    lockedOk: true,
     label: (input, result) => {
       const found = result && (result.count === 0 ? ' · nothing found' : ` · ${result.count} found`);
       return `Searched music for “${shown(input.query)}”${found || ''}`;
@@ -105,6 +107,7 @@ export const musicTools: Tool[] = [
       },
     },
     icon: 'music',
+    lockedOk: true,
     label: (input, result) => {
       const what = shown(input.query) || (Array.isArray(input.track_ids) ? 'chosen songs' : 'your library');
       if (!result) return `Playing ${what}`;
@@ -157,6 +160,7 @@ export const musicTools: Tool[] = [
       required: ['action'],
     },
     icon: 'music',
+    lockedOk: true,
     label: (input) => {
       const labels: Record<string, string> = { pause: 'Paused music', resume: 'Resumed music', next: 'Skipped to the next song', previous: 'Went back a song' };
       return labels[String(input.action)] ?? 'Controlled music';
@@ -179,6 +183,8 @@ export const musicTools: Tool[] = [
     description: 'Tells you the song playing (or paused) now, how far in it is, what comes next, and whether shuffle and repeat are on.',
     inputSchema: { type: 'object', properties: {} },
     icon: 'music',
+    readsOnly: true,
+    lockedOk: true,
     label: () => 'Checked what’s playing',
     run: async () => nowPlaying(),
   },

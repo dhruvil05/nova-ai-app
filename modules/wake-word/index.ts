@@ -25,10 +25,28 @@ interface Events {
   onWake: () => void;
   onError: (event: { message: string }) => void;
   onStateChange: (state: WakeWordState) => void;
+  /** The phone locked or unlocked (also sent when the screen turns on or off). */
+  onLockChange: (event: { locked: boolean }) => void;
+  /** Voice ID setup: how much of the owner's voice has been learned, 0 to 100. */
+  onEnrollProgress: (event: { percent: number }) => void;
+  /** Voice ID setup ended: saved, stopped (neither), or failed with a message. */
+  onEnrollDone: (event: { saved: boolean; error: string | null }) => void;
 }
 
 interface NovaWakeWordModule {
   getState(): WakeWordState;
+  /** True while the phone is locked, even with Nova showing over the lock screen. */
+  isDeviceLocked(): boolean;
+  /** Android's own unlock prompt (fingerprint, face or PIN) over the lock screen; true once unlocked. */
+  requestUnlock(): Promise<boolean>;
+  /** Voice ID (Picovoice Eagle): whether the owner's voice has been learned. */
+  hasVoiceProfile(): boolean;
+  deleteVoiceProfile(): void;
+  /** Records the owner until their voice is learned. Pause the wake word first. */
+  startVoiceEnrollment(accessKey: string): void;
+  stopVoiceEnrollment(): void;
+  /** How much a 16 kHz WAV recording sounds like the owner, 0 to 1, or null if there wasn't enough speech. */
+  verifySpeaker(accessKey: string, wavPath: string): Promise<number | null>;
   /** Starts listening. Only while Nova is on screen (Android 14+). */
   start(options: StartOptions): void;
   stop(): void;

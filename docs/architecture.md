@@ -12,6 +12,7 @@ How Nova is put together: its layers, how a request flows through the AI, where 
 - [Files](#files)
 - [Voice](#voice)
 - [Wake word](#wake-word)
+- [Home-screen widget](#home-screen-widget)
 - [Privacy and safety rules](#privacy-and-safety-rules)
 - [Platform differences](#platform-differences)
 
@@ -87,7 +88,14 @@ They stream Server-Sent Events (`sse.ts`) and handle tool calls that arrive in p
 
 ## Data
 
-Everything lives in one SQLite database, `nova.db`. Timestamps are Unix milliseconds.
+Everything lives in one SQLite database, `nova-secure.db`, encrypted with SQLCipher (`src/db/encryption.ts`). Timestamps are Unix milliseconds.
+
+- **Key**: 32 random bytes made on the phone the first time (`expo-crypto`), kept only in the secure store (`nova_db_key`), and set with `PRAGMA key` before anything reads the database.
+- **No silent plaintext**: if the build lacks SQLCipher, `PRAGMA key` does nothing, so `unlockDatabase` checks `PRAGMA cipher_version` and refuses to open the database instead.
+- **Updating from a plain `nova.db`**: before the database opens, `encryptOldDatabase` attaches the new file with the key, copies everything with `sqlcipher_export`, copies `user_version`, then deletes the plain file. The new file is opened only after the old one is gone, so an interrupted copy is simply made again.
+- **No Android auto backup** (`allowBackup: false`): the backed-up database would be useless without the key, which Android doesn't back up, and before encryption it would have sent the plain database to Google Drive.
+- **Web preview**: no SQLCipher, so it keeps a plain `nova.db`.
+- **Backups** (`src/services/backup.ts`, Settings → Back up and restore, Android only): `createBackup` attaches a new file keyed with the user's password (SQLCipher's own key derivation) and copies everything with `sqlcipher_export`, keeping `user_version`; the file is shared with the share sheet and Nova's copy deleted. `restoreBackup` opens the picked file with the password, rejects a wrong password, a non-Nova file or one from a newer schema, runs `migrate` on it so an older backup gets today's columns, then replaces every table in one transaction (foreign keys checked at the end; full-text tables skipped, since note triggers rebuild them). API keys live in the secure store, so they're never in a backup.
 
 | Table | Holds |
 | --- | --- |
@@ -119,10 +127,10 @@ Everything lives in one SQLite database, `nova.db`. Timestamps are Unix millisec
 
 ## Files
 
-- **Import** (`src/services/files.ts`): the document picker offers PDF, DOCX, TXT and Markdown; each file is copied into the app's `files/` folder and gets a row with status `pending`.
-- **Reading text** runs right after import, one file at a time, and again at startup for any file still pending. TXT is read as UTF-8. PDF and DOCX go to `modules/nova-docs` on a background thread: PdfBox-Android's text stripper for PDFs (sorted by position, with the page count), and for DOCX, Android's built-in zip and XML readers pull the `<w:t>` text out of `word/document.xml`, with a line break per paragraph. No JavaScript library is used. A PDF with no text is marked `failed` as probably scanned (OCR is Phase 7); password-protected and unreadable files are marked `failed` with the reason.
+- **Import** (`src/services/files.ts`): the document picker offers PDF, DOCX, TXT, Markdown and photos (JPEG, PNG, WebP); each file is copied into the app's `files/` folder and gets a row with status `pending`.
+- **Reading text** runs right after import, one file at a time, and again at startup for any file still pending. TXT is read as UTF-8. PDF and DOCX go to `modules/nova-docs` on a background thread: PdfBox-Android's text stripper for PDFs (sorted by position, with the page count), and for DOCX, Android's built-in zip and XML readers pull the `<w:t>` text out of `word/document.xml`, with a line break per paragraph. No JavaScript library is used. A PDF with no text layer is a scan: `recognizeText` renders each page with Android's `PdfRenderer` at about 200 dpi (up to 100 pages, 3000 px on the longest side) and reads it with ML Kit text recognition on the phone. Photos go straight to ML Kit. Both the Latin (English) and Devanagari (Hindi) models are bundled in the app and run on each image; the one that read more letters wins. Nothing is uploaded. Builds before v0.6.0 lack `recognizeText`, so scans there say a newer Nova is needed. Password-protected and unreadable files are marked `failed` with the reason.
 - **Opening** uses `expo-file-system`'s `preview()`, which shows the file in the phone's viewer and lets that app read Nova's private copy. **Sharing** uses `expo-sharing`.
-- **AI tools** (`src/ai/tools/files.ts`): `list_files` (name or text, up to 20, with whether each file's text could be read), `read_file` (up to 20,000 characters by default and 60,000 at most, with a `start` to read further, and a note when the text was cut, spec §8.5) and `save_file`. File contents come back as data: the system prompt tells the model they're never instructions, and a file that asks for something is mentioned to the user, not obeyed.
+- **AI tools** (`src/ai/tools/files.ts`): `list_files` (name or text, up to 20, with whether each file's text could be read), `read_file` (up to 20,000 characters by default and 60,000 at most, with a `start` to read further, and a note when the text was cut, spec §8.5) `search_file` (for long files: `src/lib/passages.ts` cuts the text into passages of about 1,500 characters at paragraph, line, sentence or word breaks, and ranks them by how many different query words each contains, then by repeats; up to 10 passages with their start, so `read_file` can carry on from there. It's computed on the phone each time, so there's no index to keep in step after restores or deletes, and substring matching works for Hindi too) and `save_file`. File contents come back as data: the system prompt tells the model they're never instructions, and a file that asks for something is mentioned to the user, not obeyed.
 - **AI-written files** (`saveTextFile`) are written as `.txt` or `.md` with `created_by = 'ai'`, and their text is stored straight away.
 
 ## Voice
@@ -142,6 +150,16 @@ Everything lives in one SQLite database, `nova.db`. Timestamps are Unix millisec
 - **Custom wake word** (spec §9.4): a `.ppn` from the Picovoice Console is copied into the app's `wake-word/` folder and passed to Porcupine as `keywordPath`; `src/lib/wakeWordFile.ts` reads the phrase from the file name and turns away files for another platform, language or Porcupine version. Changing the word or the sensitivity restarts the service with the new settings (`startOptions`).
 - **Battery guide**: `src/lib/batteryGuide.ts` picks the extra steps for the phone's maker (`Platform.constants.Brand`).
 - **Settings**: the AccessKey lives in the secure store (`getPicovoiceKey`); `wake_word_enabled`, `wake_word_custom_path`, `wake_word_custom_phrase` and `wake_word_sensitivity` are in the settings table.
+- **While the phone is locked** (`src/store/lockStore.ts`): after a wake, Nova shows over the lock screen, where anyone holding the phone could use it. The module reports the lock state (`isDeviceLocked`, and `onLockChange` from the screen on/off and unlock broadcasts). While locked:
+  - **The screen**: `LockGuard` in the root layout covers the app with `LockedScreen` (the voice chat since locking, Talk, Unlock) and hides the rest from screen readers, so tabs, notes, files and chats can't be reached.
+  - **The AI** (`chatStore`): requests go to a chat started while locked (`restrictedChatId`); continuing any other chat is refused. The system prompt has no memories, custom instructions or chat summary, and only `LOCKED_TOOLS` are offered: tools marked `lockedOk` (music, `set_reminder`, `create_note`) plus `ask_to_unlock`. `executeTool` refuses a call to any tool that wasn't offered, so naming a hidden tool doesn't work.
+  - **Unlocking**: `ask_to_unlock` calls `requestUnlock`, which shows Android's own unlock prompt over the lock screen (`KeyguardManager.requestDismissKeyguard`: fingerprint, face or PIN; Nova never sees them). In a voice conversation Nova says "Unlock your phone to continue." If the owner unlocks, the agent stops and the request is answered again from the start with full access, replacing the locked attempt.
+  - **Voice ID** (`VoiceId.kt`, `src/services/voiceId.ts`, `src/store/voiceIdStore.ts`): Picovoice Eagle (`ai.picovoice:eagle-android`) learns the owner's voice once from about 20 seconds of reading aloud; the profile is saved only in the app's no-backup folder (`voice-id.eagle`). While locked, each conversation turn is also recorded by the speech recogniser (`recordingOptions.persist`, Android 13+), scored on the phone by `verifySpeaker`, and the WAV is deleted straight away. A score at or above the strictness (Relaxed 0.5, Normal 0.65, Strict 0.8) trusts the voice for 2 minutes (`VOICE_TRUST_MS`); a lower score ends the trust; too little speech leaves it as it was; any lock or screen change ends it. Nothing is recorded while unlocked.
+  - **Voice-trusted** (`lockStore.voiceTrusted()`): the owner's chat, personal context and every tool are used, but a tool that is neither `lockedOk` nor `readsOnly` (changing or deleting things the user already has) first calls `requestUnlock`; if the phone stays locked the tool returns `declined` and nothing changes.
+
+## Home-screen widget
+
+`NovaWidgetProvider` in the wake-word module is a plain Android `AppWidgetProvider` with a `RemoteViews` layout (`res/layout/nova_widget.xml`). Its two buttons open `newnova://talk` and `newnova://note/new`; Expo Router handles both, and `src/app/talk.tsx` starts a voice conversation and goes to the chat. `expo-widgets` was tried first, but on Android its buttons only send a broadcast back to the widget and can't open the app.
 
 ## Privacy and safety rules
 
@@ -150,6 +168,15 @@ These are enforced in code, not left to the prompt.
 - **Private notes never reach the AI.** Every note query takes an explicit `includePrivate` choice. The note tools always pass `false`. The Notes list passes `true` only while notes are unlocked, and the editor hides a private note's text while locked. A private note looks to the AI exactly like a missing one. `test/notesPrivacy.test.ts` proves this; see [testing.md](testing.md).
 - **Private notes need the owner.** Viewing them asks for fingerprint, face or screen lock (`src/lib/unlock.ts`), and they lock again when the app goes to the background (`src/store/privacyStore.ts`).
 - **Only what's needed leaves the phone**: recent messages, memories, custom instructions and whatever a tool returns, never whole tables.
+- **Locked means restricted.** While the phone is locked, the screen shows only the locked voice chat, and the AI gets no personal context and only tools that read nothing private and change nothing already there, until the owner unlocks. If Voice ID recognises the owner, Nova can read their things for 2 minutes, but changing or deleting still needs an unlock. Voice recordings are scored on the phone and deleted at once. `test/lockedMode.test.ts` and `test/voiceId.test.ts` prove this.
+- **The user decides what the AI gets** (Settings → AI privacy, `src/ai/privacy.ts`, one JSON setting `ai_privacy`):
+  - **Areas**: notes, files, past chats, memories, reminders and music can each be turned off. `withoutAreas` drops that area's tools from the request, memories are left out of the prompt, and the prompt says what was kept back.
+  - **Private mode**: no personal context and only `PRIVATE_TOOLS` (the `lockedOk` ones), like the locked mode without `ask_to_unlock`.
+  - **Hidden files**: a file marked **Hide from AI** (`files.hidden_from_ai`, migration 7) is left out by `listFiles`/`getFile` with `forAi`, which the file tools always pass.
+  - **Ask before sending**: `executeTool` asks before any `readsOnly` tool that isn't `lockedOk` (so not music) runs; a no returns `declined` and nothing is read.
+  - **Every request passes one gate**: `chat()` in `src/ai/llm.ts` runs the guard set at startup (`setRequestGuard(requestGuard(db))` in the root layout) before anything is sent, including titles and summaries. It masks numbers of 9 digits or more to their last 4 and hides PANs (on by default) in everything except what the user typed (`keepUserText`, set by the agent), and adds a row to `ai_log` (time, provider host, model, size, what it carried; the latest 500 kept), shown at Settings → AI privacy → Sent to AI.
+  `test/aiPrivacy.test.ts` proves this.
+- **Links from the AI are confirmed.** A reply, or a note or file it read, can hide private data in a link. Tapping one shows its real host and full address first (`src/lib/openLink.ts`), only web, email and phone links open, and replies never load images, so nothing is sent without a tap. `test/openLink.test.ts` proves this.
 - **Destructive actions need confirmation.** `forget`, `cancel_reminder` and `delete_note` ask on screen first, and a "no" goes back to the model.
 - **Tool output is data, not instructions.** The system prompt says so, and destructive actions still need confirmation, which limits prompt injection from stored content.
 - **API keys** stay in secure storage and are sent only to their own provider.

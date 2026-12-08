@@ -41,7 +41,7 @@ export function ConfirmDialog() {
     <Modal visible={!!request} transparent animationType="fade" onRequestClose={() => answer(false)}>
       <Pressable style={styles.backdrop} onPress={() => answer(false)} accessibilityLabel="Cancel">
         {/* Taps on the card itself must not reach the backdrop. */}
-        <Pressable style={[styles.card, { backgroundColor: colors.background, borderColor: colors.border }]} accessibilityRole="alert">
+        <Pressable style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.shadowStrong }]} accessibilityRole="alert">
           <Text style={[styles.title, { color: colors.text }]}>{request?.title}</Text>
           <Text style={[styles.message, { color: colors.textSecondary }]}>{request?.message}</Text>
           <View style={styles.buttons}>
@@ -59,9 +59,9 @@ export function ConfirmDialog() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
-  card: { width: '100%', maxWidth: 400, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.xl, gap: Spacing.md },
-  title: { fontSize: 18, fontWeight: '700' },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, backgroundColor: 'rgba(10, 10, 20, 0.55)' },
+  card: { width: '100%', maxWidth: 400, borderRadius: Radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.xl, gap: Spacing.md },
+  title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   message: { fontSize: 15, lineHeight: 21 },
   buttons: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm },
   button: { flex: 1 },

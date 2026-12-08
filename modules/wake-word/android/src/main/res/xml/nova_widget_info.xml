@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget: Talk to Nova and New note. No periodic updates; the buttons never change. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:minWidth="180dp"
+  android:minHeight="40dp"
+  android:targetCellWidth="3"
+  android:targetCellHeight="1"
+  android:resizeMode="horizontal"
+  android:updatePeriodMillis="0"
+  android:initialLayout="@layout/nova_widget"
+  android:previewLayout="@layout/nova_widget"
+  android:description="@string/nova_widget_description"
+  android:widgetCategory="home_screen" />

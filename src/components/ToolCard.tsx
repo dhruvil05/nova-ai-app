@@ -33,10 +33,11 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
       accessibilityRole="button"
       accessibilityLabel={`${label}${status ? `. ${status}` : ''}`}
       accessibilityState={{ expanded: open, busy: running }}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.shadow }]}>
       <View style={styles.header}>
+        <View style={[styles.tile, { backgroundColor: error ? colors.dangerSurface : failed ? colors.surfaceStrong : colors.accentSoft }]}>
         {running ? (
-          <ActivityIndicator size="small" color={colors.textSecondary} style={styles.icon} />
+          <ActivityIndicator size="small" color={colors.accent} style={styles.icon} />
         ) : (
           <Icon
             name={error ? 'error' : declined || !result ? 'declined' : (tool?.icon ?? 'tool')}
@@ -44,6 +45,7 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
             color={error ? colors.danger : failed ? colors.textSecondary : colors.accent}
           />
         )}
+        </View>
         <View style={styles.text}>
           <Text style={[styles.label, { color: colors.text }]} numberOfLines={open ? undefined : 2}>
             {label}
@@ -70,7 +72,8 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
 
 const styles = StyleSheet.create({
   card: { borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingVertical: 10 },
+  tile: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm },
   icon: { width: 18, height: 18 },
   text: { flex: 1, gap: 2 },
   label: { fontSize: 14, lineHeight: 19, fontWeight: '500' },

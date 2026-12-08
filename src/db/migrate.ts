@@ -127,7 +127,24 @@ const MIGRATIONS: ((db: SQLiteDatabase) => Promise<void>)[] = [
       CREATE INDEX IF NOT EXISTS files_created ON files(created_at);
     `);
   },
+  // 7: AI privacy: files kept from the AI, and a log of what was sent to it.
+  async (db) => {
+    await db.execAsync(`
+      ALTER TABLE files ADD COLUMN hidden_from_ai INTEGER NOT NULL DEFAULT 0;
+      CREATE TABLE IF NOT EXISTS ai_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sent_at INTEGER NOT NULL,
+        host TEXT NOT NULL,
+        model TEXT NOT NULL,
+        chars INTEGER NOT NULL,
+        detail TEXT NOT NULL
+      );
+    `);
+  },
 ];
+
+/** The schema version a fully migrated database has. */
+export const LATEST_VERSION = MIGRATIONS.length;
 
 export async function migrate(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA foreign_keys = ON;');

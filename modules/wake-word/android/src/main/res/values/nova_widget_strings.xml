@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="nova_widget_label">Nova</string>
+  <string name="nova_widget_description">Talk to Nova or start a new note</string>
+  <string name="nova_widget_talk">Talk to Nova</string>
+  <string name="nova_widget_note">New note</string>
+</resources>

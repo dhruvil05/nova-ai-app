@@ -23,7 +23,9 @@ describe('file kinds', () => {
     expect(fileKind('Offer letter.DOCX', null)).toBe('docx');
     expect(fileKind('notes.md', null)).toBe('txt');
     expect(fileKind('list', 'text/plain')).toBe('txt');
-    expect(fileKind('photo.jpg', 'image/jpeg')).toBe('other');
+    expect(fileKind('photo.jpg', 'image/jpeg')).toBe('image');
+    expect(fileKind('Scan.PNG', null)).toBe('image');
+    expect(fileKind('song.mp3', 'audio/mpeg')).toBe('other');
   });
 });
 

@@ -5,17 +5,25 @@ import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Composer } from '@/components/Composer';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { MessageBubble, type MessageBubbleProps } from '@/components/MessageBubble';
 import { VoiceBar } from '@/components/VoiceBar';
-import { Button, IconButton } from '@/components/ui';
+import { Button, EmptyState, IconButton } from '@/components/ui';
 import { toolResultsAfter, type Message } from '@/db/conversationsRepo';
 import { awaitsReply, useChatStore } from '@/store/chatStore';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
 import { useVoiceStore } from '@/store/voiceStore';
-import { Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, Radius, Spacing, Type, useColors } from '@/theme';
 
 type Item = { key: string; bubble: MessageBubbleProps };
+
+/** Starters shown on an empty chat; each one sends its prompt. */
+const STARTERS: { icon: IconName; title: string; prompt: string }[] = [
+  { icon: 'notes', title: 'Summarise my latest notes', prompt: 'Summarise my most recent notes.' },
+  { icon: 'reminder', title: 'Remind me tomorrow at 9', prompt: 'Remind me tomorrow at 9 am to check my plans for the day.' },
+  { icon: 'music', title: 'Play something calm', prompt: 'Play some calm music from my library.' },
+  { icon: 'folder', title: 'What’s in my files?', prompt: 'What files do I have, and what are they about?' },
+];
 
 /** Sent when the user taps Continue under a reply that was cut off. */
 const CONTINUE_PROMPT = 'Continue from where you stopped.';
@@ -102,11 +110,12 @@ export default function ChatScreen() {
           accessibilityLabel="Choose provider and model">
           <Text style={[styles.title, { color: colors.text }]}>Nova</Text>
           {provider && (
-            <View style={styles.modelChip}>
+            <View style={[styles.modelChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.modelDot, { backgroundColor: colors.success }]} />
               <Text style={[styles.modelText, { color: colors.textSecondary }]} numberOfLines={1}>
                 {provider.name} · {provider.model || 'Choose a model'}
               </Text>
-              <Icon name="chevronDown" size={14} color={colors.textSecondary} />
+              <Icon name="chevronDown" size={12} color={colors.textSecondary} />
             </View>
           )}
         </Pressable>
@@ -125,19 +134,42 @@ export default function ChatScreen() {
         behavior={process.env.EXPO_OS === 'web' ? undefined : 'padding'}>
         {needsSetup ? (
           <View style={styles.center}>
-            <View style={[styles.setupCard, { backgroundColor: colors.surface }]}>
-              <Icon name="sparkles" size={32} color={colors.accent} />
-              <Text style={[styles.setupTitle, { color: colors.text }]}>Connect an AI service</Text>
-              <Text style={[styles.setupBody, { color: colors.textSecondary }]}>
-                Add your API key for OpenAI, Anthropic, Gemini, OpenRouter, Groq, or any service with an
-                OpenAI-compatible base URL.
-              </Text>
+            <EmptyState
+              icon="sparkles"
+              title="Connect an AI service"
+              message="Add your API key for OpenAI, Anthropic, Gemini, OpenRouter, Groq, or any service with an OpenAI-compatible base URL.">
               <Button title="Add provider" icon="add" onPress={() => router.push({ pathname: '/provider/[id]', params: { id: 'new' } })} />
-            </View>
+            </EmptyState>
           </View>
         ) : items.length === 0 ? (
-          <View style={styles.center}>
-            <Text style={[styles.greeting, { color: colors.text }]}>How can I help?</Text>
+          <View style={styles.welcome}>
+            <View style={[styles.orb, { ...GradientFill }]}>
+              <Icon name="sparkles" size={30} color="#ffffff" />
+            </View>
+            <Text style={[Type.title, styles.greeting, { color: colors.text }]}>How can I help?</Text>
+            <Text style={[Type.subhead, styles.greetingSub, { color: colors.textSecondary }]}>
+              Ask anything, or let Nova handle your notes, music, files and reminders.
+            </Text>
+            <View style={styles.starters}>
+              {STARTERS.map((starter) => (
+                <Pressable
+                  key={starter.title}
+                  onPress={() => send(db, starter.prompt)}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.starter,
+                    { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow },
+                  ]}>
+                  <View style={[styles.starterIcon, { backgroundColor: colors.accentSoft }]}>
+                    <Icon name={starter.icon} size={18} color={colors.accent} />
+                  </View>
+                  <Text style={[styles.starterText, { color: colors.text }]} numberOfLines={2}>
+                    {starter.title}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         ) : (
           <FlatList
@@ -202,16 +234,21 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
   headerRight: { flexDirection: 'row' },
-  titleWrap: { flex: 1, alignItems: 'center' },
-  title: { fontSize: 17, fontWeight: '700' },
-  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' },
-  modelText: { fontSize: 12, flexShrink: 1 },
+  titleWrap: { flex: 1, alignItems: 'center', gap: 4 },
+  title: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 3 },
+  modelDot: { width: 6, height: 6, borderRadius: 3 },
+  modelText: { fontSize: 12, fontWeight: '500', flexShrink: 1 },
   list: { padding: Spacing.lg, gap: Spacing.lg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl },
-  greeting: { fontSize: 24, fontWeight: '600' },
-  setupCard: { borderRadius: Radius.lg, padding: Spacing.xl, gap: Spacing.md, alignItems: 'center', maxWidth: 420, width: '100%' },
-  setupTitle: { fontSize: 20, fontWeight: '700' },
-  setupBody: { fontSize: 15, lineHeight: 21, textAlign: 'center', marginBottom: Spacing.sm },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg },
+  welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg, gap: Spacing.sm },
+  orb: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm, boxShadow: '0px 10px 28px rgba(113, 88, 245, 0.45)' },
+  greeting: { textAlign: 'center' },
+  greetingSub: { textAlign: 'center', maxWidth: 300, marginBottom: Spacing.lg },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, width: '100%', maxWidth: 480 },
+  starter: { flexBasis: '47%', flexGrow: 1, borderRadius: Radius.lg, padding: Spacing.md, gap: Spacing.sm, minHeight: 96 },
+  starterIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  starterText: { fontSize: 14, fontWeight: '600', lineHeight: 19 },
   error: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.md, marginBottom: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md },
   errorText: { flex: 1, fontSize: 14, lineHeight: 19 },
   retry: { fontSize: 14, fontWeight: '700' },

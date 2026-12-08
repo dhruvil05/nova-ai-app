@@ -79,6 +79,7 @@ export default function SettingsScreen() {
           <Row
             key={p.id}
             first={i === 0}
+            icon="sparkles"
             title={p.name}
             subtitle={`${presetById(p.presetId).label} · ${p.model || 'No model chosen'}`}
             selected={p.id === activeId}
@@ -89,7 +90,7 @@ export default function SettingsScreen() {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`Edit ${p.name}`}>
-                <Text style={[styles.edit, { color: colors.accent }]}>Edit</Text>
+                <Text style={[styles.edit, { color: colors.accent, backgroundColor: colors.accentSoft }]}>Edit</Text>
               </Pressable>
             }
           />
@@ -104,7 +105,7 @@ export default function SettingsScreen() {
 
       {active && (
         <Section title="Model" footer={`Used for every new message sent through ${active.name}.`}>
-          <Row first title="Model" value={active.model || 'Choose'} chevron onPress={() => router.push('/models')} />
+          <Row first icon="thinking" title="Model" value={active.model || 'Choose'} chevron onPress={() => router.push('/models')} />
         </Section>
       )}
 
@@ -119,6 +120,10 @@ export default function SettingsScreen() {
         />
       </Section>
 
+      <Section title="Privacy" footer="What Nova's AI can see, private mode, hidden numbers and a log of everything sent.">
+        <Row first icon="lock" title="AI privacy" chevron onPress={() => router.push('/ai-privacy')} />
+      </Section>
+
       <Section
         title="Memory"
         footer="Facts Nova saved when you asked it to remember something. They are sent with every message, so Nova knows them in any chat.">
@@ -129,6 +134,7 @@ export default function SettingsScreen() {
             <Row
               key={memory.id}
               first={i === 0}
+              icon="memory"
               title={memory.text}
               right={
                 <IconButton
@@ -159,21 +165,17 @@ export default function SettingsScreen() {
 
       <Section title="Spoken replies" footer="How Nova sounds when it talks to you or reads a reply aloud.">
         <Row first icon="voice" title="Voice" value={voiceChosen ? 'Chosen' : 'Phone default'} chevron onPress={() => router.push('/voices')} />
-        <Row
-          title="Speed"
-          right={
-            <View style={styles.speeds}>
-              {SPEEDS.map((speed) => (
-                <Chip
-                  key={speed.rate}
-                  label={speed.label}
-                  selected={Math.abs(speed.rate - voiceRate) < 0.01}
-                  onPress={() => useVoiceStore.getState().setRate(db, speed.rate)}
-                />
-              ))}
-            </View>
-          }
-        />
+        <Row icon="refresh" title="Speed" />
+        <View style={styles.speeds}>
+          {SPEEDS.map((speed) => (
+            <Chip
+              key={speed.rate}
+              label={speed.label}
+              selected={Math.abs(speed.rate - voiceRate) < 0.01}
+              onPress={() => useVoiceStore.getState().setRate(db, speed.rate)}
+            />
+          ))}
+        </View>
       </Section>
 
       {process.env.EXPO_OS === 'android' && (
@@ -198,7 +200,8 @@ export default function SettingsScreen() {
       )}
 
       <Section title="Data">
-        <Row first icon="delete" title="Clear conversation history" destructive onPress={clearHistory} />
+        <Row first icon="download" title="Back up and restore" chevron onPress={() => router.push('/backup')} />
+        <Row icon="delete" title="Clear conversation history" destructive onPress={clearHistory} />
       </Section>
     </ScrollView>
   );
@@ -206,6 +209,6 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.xl },
-  edit: { fontSize: 15, fontWeight: '600' },
-  speeds: { flexDirection: 'row', gap: Spacing.xs, paddingRight: Spacing.md },
+  edit: { fontSize: 14, fontWeight: '700', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, overflow: 'hidden' },
+  speeds: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: 62, paddingRight: Spacing.lg, paddingBottom: Spacing.md, marginTop: -Spacing.xs },
 });

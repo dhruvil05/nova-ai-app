@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export type FileKind = 'pdf' | 'docx' | 'txt' | 'other';
+export type FileKind = 'pdf' | 'docx' | 'txt' | 'image' | 'other';
 export type ExtractionStatus = 'pending' | 'done' | 'failed';
 export type FileAuthor = 'user' | 'ai';
 
@@ -21,6 +21,8 @@ export interface FileSummary {
   textLength: number;
   createdBy: FileAuthor;
   createdAt: number;
+  /** Kept away from Nova's AI: its tools act as if the file isn't there. */
+  hiddenFromAi: boolean;
 }
 
 export interface FileRecord extends FileSummary {
@@ -39,6 +41,7 @@ export function fileKind(name: string, mimeType: string | null | undefined): Fil
   if (mimeType === MIME.pdf || ext === 'pdf') return 'pdf';
   if (mimeType === MIME.docx || ext === 'docx') return 'docx';
   if (mimeType?.startsWith('text/') || ext === 'txt' || ext === 'md') return 'txt';
+  if (mimeType?.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext ?? '')) return 'image';
   return 'other';
 }
 
@@ -54,6 +57,7 @@ interface FileRow {
   text_length: number | null;
   created_by: FileAuthor;
   created_at: number;
+  hidden_from_ai: number;
   extracted_text?: string | null;
 }
 
@@ -71,11 +75,12 @@ function toSummary(row: FileRow): FileSummary {
     textLength: row.text_length ?? 0,
     createdBy: row.created_by,
     createdAt: row.created_at,
+    hiddenFromAi: !!row.hidden_from_ai,
   };
 }
 
 const SUMMARY_COLUMNS =
-  'id, name, uri, mime_type, size, extraction_status, extraction_error, page_count, LENGTH(extracted_text) AS text_length, created_by, created_at';
+  'id, name, uri, mime_type, size, extraction_status, extraction_error, page_count, LENGTH(extracted_text) AS text_length, created_by, created_at, hidden_from_ai';
 
 /** Escapes LIKE wildcards so a search for "100%" means the text "100%". */
 const likeWord = (word: string) => `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -86,11 +91,13 @@ export interface FileFilter {
   /** Match the name only, not the text inside. */
   nameOnly?: boolean;
   createdBy?: FileAuthor;
+  /** For the AI: leave out files hidden from it. */
+  forAi?: boolean;
   limit?: number;
 }
 
 /** Files, newest first. With a query, files whose name matches come before ones that match only inside. */
-export async function listFiles(db: SQLiteDatabase, { query, nameOnly, createdBy, limit = 500 }: FileFilter = {}) {
+export async function listFiles(db: SQLiteDatabase, { query, nameOnly, createdBy, forAi, limit = 500 }: FileFilter = {}) {
   const conditions: string[] = [];
   const params: (string | number)[] = [];
   const words = (query ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 8);
@@ -103,6 +110,7 @@ export async function listFiles(db: SQLiteDatabase, { query, nameOnly, createdBy
     conditions.push('created_by = ?');
     params.push(createdBy);
   }
+  if (forAi) conditions.push('hidden_from_ai = 0');
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const nameFirst = words.length
     ? `(${words.map(() => "name LIKE ? ESCAPE '\\'").join(' AND ')}) DESC, `
@@ -116,8 +124,11 @@ export async function listFiles(db: SQLiteDatabase, { query, nameOnly, createdBy
   return rows.map(toSummary);
 }
 
-export async function getFile(db: SQLiteDatabase, id: number): Promise<FileRecord | null> {
-  const row = await db.getFirstAsync<FileRow>(`SELECT ${SUMMARY_COLUMNS}, extracted_text FROM files WHERE id = ?`, id);
+export async function getFile(db: SQLiteDatabase, id: number, { forAi = false } = {}): Promise<FileRecord | null> {
+  const row = await db.getFirstAsync<FileRow>(
+    `SELECT ${SUMMARY_COLUMNS}, extracted_text FROM files WHERE id = ?${forAi ? ' AND hidden_from_ai = 0' : ''}`,
+    id
+  );
   return row ? { ...toSummary(row), text: row.extracted_text ?? null } : null;
 }
 
@@ -170,6 +181,10 @@ export async function setExtraction(
 export async function listPendingFiles(db: SQLiteDatabase) {
   const rows = await db.getAllAsync<FileRow>(`SELECT ${SUMMARY_COLUMNS} FROM files WHERE extraction_status = 'pending' ORDER BY id`);
   return rows.map(toSummary);
+}
+
+export async function setFileHiddenFromAi(db: SQLiteDatabase, id: number, hidden: boolean) {
+  await db.runAsync('UPDATE files SET hidden_from_ai = ? WHERE id = ?', hidden ? 1 : 0, id);
 }
 
 export async function renameFile(db: SQLiteDatabase, id: number, name: string) {

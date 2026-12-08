@@ -42,6 +42,7 @@ export const noteTools: Tool[] = [
       required: ['title', 'body'],
     },
     icon: 'notes',
+    lockedOk: true,
     label: (input, result) => `${result ? 'Created note' : 'Creating note'}: ${shown(input.title)}`,
     run: async (input, { db }) => {
       const title = stringInput(input, 'title', { max: 200 });
@@ -62,6 +63,7 @@ export const noteTools: Tool[] = [
       },
     },
     icon: 'search',
+    readsOnly: true,
     label: (input, result) => {
       const query = shown(input.query);
       const found = result && (result.count === 0 ? ' · nothing found' : ` · ${result.count} found`);
@@ -92,6 +94,7 @@ export const noteTools: Tool[] = [
       required: ['id'],
     },
     icon: 'notes',
+    readsOnly: true,
     label: (_input, result) => (result ? `Read note: ${shown(result.title)}` : 'Reading a note'),
     run: async (input, { db }) => {
       const id = noteId(input);

@@ -7,10 +7,11 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
  * like Android's, has FTS5). It covers the part of expo-sqlite's API the
  * repositories use, so their real SQL and the real migrations run unchanged.
  */
-export function openTestDatabase(): SQLiteDatabase {
-  const db = new DatabaseSync(':memory:');
+export function openTestDatabase(path = ':memory:'): SQLiteDatabase {
+  const db = new DatabaseSync(path);
   const statement = (sql: string) => db.prepare(sql);
   const database = {
+    closeAsync: async () => db.close(),
     execAsync: async (sql: string) => {
       db.exec(sql);
     },

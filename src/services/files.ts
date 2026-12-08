@@ -13,7 +13,7 @@ import {
 } from '@/db/filesRepo';
 import { useFilesStore } from '@/store/filesStore';
 
-import { NovaDocs } from '../../modules/nova-docs';
+import { NovaDocs, type ExtractedText } from '../../modules/nova-docs';
 
 /**
  * Files (spec §10.3): imported PDF, DOCX and TXT files are copied into
@@ -23,8 +23,8 @@ import { NovaDocs } from '../../modules/nova-docs';
 
 const FOLDER = 'files';
 const NEEDS_NEW_BUILD = 'Files need a newer build of Nova than the one installed on this phone.';
-const SCANNED =
-  'No text found. This looks like a scanned PDF; reading text from images (OCR) comes in a later version.';
+const NO_TEXT_FOUND = 'No text found, even reading the page images. The scan may be too blurry, or in a script Nova can’t read yet (it reads English and Hindi).';
+const OCR_NEEDS_BUILD = 'This looks like a scan. Reading text from scans needs Nova 0.6.0 or newer.';
 
 const changed = () => useFilesStore.getState().changed();
 
@@ -47,7 +47,7 @@ export async function importFiles(db: SQLiteDatabase): Promise<FileSummary[]> {
   if (!requireOptionalNativeModule('ExpoDocumentPicker')) throw new Error(NEEDS_NEW_BUILD);
   const DocumentPicker = await import('expo-document-picker');
   const result = await DocumentPicker.getDocumentAsync({
-    type: [MIME.pdf, MIME.docx, MIME.txt, 'text/markdown'],
+    type: [MIME.pdf, MIME.docx, MIME.txt, 'text/markdown', 'image/jpeg', 'image/png', 'image/webp'],
     multiple: true,
     copyToCacheDirectory: true,
   });
@@ -72,6 +72,12 @@ export async function importFiles(db: SQLiteDatabase): Promise<FileSummary[]> {
   return added;
 }
 
+async function record(db: SQLiteDatabase, file: FileSummary, result: ExtractedText, empty: string) {
+  if (result.error) await setExtraction(db, file.id, { status: 'failed', error: result.error, pages: result.pages });
+  else if (!result.text.trim()) await setExtraction(db, file.id, { status: 'failed', error: empty, pages: result.pages });
+  else await setExtraction(db, file.id, { status: 'done', text: result.text, pages: result.pages });
+}
+
 /** Reads the text of one file and records it. Never throws: problems are recorded on the file. */
 export async function readFileText(db: SQLiteDatabase, file: FileSummary) {
   try {
@@ -83,14 +89,17 @@ export async function readFileText(db: SQLiteDatabase, file: FileSummary) {
       if (!NovaDocs) {
         await setExtraction(db, file.id, { status: 'failed', error: 'Reading PDF and Word files needs a newer build of Nova.' });
       } else {
-        const result = await NovaDocs.extractText(file.uri, file.kind);
-        const text = result.text.trim();
-        if (result.error) await setExtraction(db, file.id, { status: 'failed', error: result.error, pages: result.pages });
-        else if (!text) await setExtraction(db, file.id, { status: 'failed', error: file.kind === 'pdf' ? SCANNED : 'This document has no text.', pages: result.pages });
-        else await setExtraction(db, file.id, { status: 'done', text: result.text, pages: result.pages });
+        let result = await NovaDocs.extractText(file.uri, file.kind);
+        // A PDF with no text layer is a scan: read its page images instead.
+        const scanned = file.kind === 'pdf' && !result.error && !result.text.trim();
+        if (scanned && NovaDocs.recognizeText) result = await NovaDocs.recognizeText(file.uri, 'pdf');
+        await record(db, file, result, scanned && !NovaDocs.recognizeText ? OCR_NEEDS_BUILD : scanned ? NO_TEXT_FOUND : 'This document has no text.');
       }
+    } else if (file.kind === 'image') {
+      if (!NovaDocs?.recognizeText) await setExtraction(db, file.id, { status: 'failed', error: 'Reading text from photos needs Nova 0.6.0 or newer.' });
+      else await record(db, file, await NovaDocs.recognizeText(file.uri, 'image'), 'No text found in this photo.');
     } else {
-      await setExtraction(db, file.id, { status: 'failed', error: 'Nova can only read text from PDF, Word (.docx) and text files.' });
+      await setExtraction(db, file.id, { status: 'failed', error: 'Nova can only read text from PDF, Word (.docx) and text files, and photos.' });
     }
   } catch (error) {
     await setExtraction(db, file.id, { status: 'failed', error: `Couldn't read this file: ${error instanceof Error ? error.message : error}` });

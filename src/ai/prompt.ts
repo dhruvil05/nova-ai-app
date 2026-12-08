@@ -1,5 +1,7 @@
 import type { Memory } from '@/db/memoriesRepo';
 
+import { AREAS, type Area } from './privacy';
+
 import { localDateTime } from './tools/tool';
 
 function deviceTimeZone() {
@@ -22,8 +24,26 @@ export function systemPrompt({
   instructions = {},
   summary,
   voice = false,
+  restricted = false,
+  voiceTrusted = false,
+  privateMode = false,
+  off = [],
   now = new Date(),
-}: { memories?: Memory[]; instructions?: CustomInstructions; summary?: string | null; voice?: boolean; now?: Date } = {}) {
+}: {
+  memories?: Memory[];
+  instructions?: CustomInstructions;
+  summary?: string | null;
+  voice?: boolean;
+  /** The phone is locked: anyone could be talking, so nothing about the user is included. */
+  restricted?: boolean;
+  /** The phone is locked, but Voice ID recognised the owner's voice. */
+  voiceTrusted?: boolean;
+  /** The user turned on private mode: nothing about them is included. */
+  privateMode?: boolean;
+  /** Areas the user kept from the AI. */
+  off?: Area[];
+  now?: Date;
+} = {}) {
   // Reminders are scheduled in the phone's own time, so the prompt uses it too.
   const date = now.toLocaleString('en-IN', {
     weekday: 'long',
@@ -42,21 +62,49 @@ export function systemPrompt({
     '- When the user asks you to note, write down or save something, use create_note. To answer questions about their notes, search_notes first, then get_note for the full text. To add to an existing note, use update_note with "append".',
     "- Some of the user's notes are private and hidden from you. If a search finds nothing, say you couldn't find it; never guess what a note says.",
     '- To play music, call play_music with what the user asked for (song, artist or album) in one step; use search_music first only when they want to pick. Use control_playback to pause, resume or skip, and now_playing to say what is on. If no song matches, say so plainly and mention they can add songs in the Music tab.',
-    "- For questions about the user's documents, find the file with list_files, then read_file it; for long files, say if you read only part. When asked to write something and save it (a letter, a list), write it and save it with save_file, then tell them its name.",
+    "- For questions about the user's documents, find the file with list_files, then read_file it; for long files, search_file for the part that matters and read_file from its start, and say if you read only part. When asked to write something and save it (a letter, a list), write it and save it with save_file, then tell them its name.",
     '- The user may write in English, Hindi or Gujarati; reply in the language they used.',
     ...(voice
       ? [
           '- The user is talking to you by voice and will hear your reply read aloud. Keep it to 1-3 short sentences, in plain spoken language: no Markdown, lists, tables, code or links. If something needs more, say so briefly and offer to put it in a note or file.',
         ]
       : []),
+    ...(restricted
+      ? [
+          "- The phone is locked, so you can't be sure who is speaking. You can play music, set reminders, create new notes and answer general questions. The user's notes, files, past chats, memories and reminders are hidden from you, and you can't change or delete anything. When a request needs any of those, call ask_to_unlock straight away instead of explaining. Never guess what the user's things say.",
+        ]
+      : []),
+    ...(voiceTrusted
+      ? [
+          "- The phone is locked, but you recognised the user's voice. You can read their things as usual; changing or deleting anything asks them to unlock the phone first, which happens by itself when you call the tool.",
+        ]
+      : []),
+    ...(privateMode && !restricted
+      ? [
+          "- The user turned on private mode: their notes, files, past chats, memories and reminders are hidden from you, and you can't change anything. If a request needs them, say private mode is on and they can turn it off in Settings → AI privacy.",
+        ]
+      : []),
+    ...(off.length && !restricted && !privateMode
+      ? [`- The user has kept these from you: ${off.map((a) => AREAS[a]).join(', ')}. If asked about them, say so; they can change it in Settings → AI privacy.`]
+      : []),
     `- It is now ${date} (${localDateTime(now.getTime())}). The user's timezone is ${deviceTimeZone()}.`,
+    // Locked, nothing about the user is sent: not even what they asked Nova to remember.
+    ...(restricted || privateMode ? [] : personalContext(off.includes('memories') ? [] : memories, instructions, summary, off.includes('memories'))),
+  ].join('\n');
+}
+
+/** What Nova knows about the user and this chat, sent only while the phone is unlocked. */
+function personalContext(memories: Memory[], instructions: CustomInstructions, summary?: string | null, memoriesOff = false): string[] {
+  return [
     '',
-    memories.length
+    memoriesOff
+      ? 'The user has kept their memories from you.'
+      : memories.length
       ? ['What you remember about the user (id: fact):', ...memories.map((m) => `- ${m.id}: ${m.text}`)].join('\n')
       : 'You have not saved anything about the user yet.',
     ...customInstructions(instructions),
     ...(summary?.trim() ? ['', 'Summary of earlier messages in this chat, which you can no longer see:', summary.trim()] : []),
-  ].join('\n');
+  ];
 }
 
 /** The user's own words, kept below the rules above so they shape replies without overriding them. */

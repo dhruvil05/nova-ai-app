@@ -95,7 +95,7 @@ export function ModelPicker({ config, selected, onSelect }: Props) {
               onPress={() => onSelect(item.id)}
             />
           )}
-          style={[styles.listBox, { backgroundColor: colors.surface }]}
+          style={[styles.listBox, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}
         />
       )}
     </View>
@@ -107,6 +107,6 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.sm },
   status: { padding: Spacing.lg, gap: Spacing.md, alignItems: 'stretch' },
   message: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  listBox: { flex: 1, borderRadius: 12 },
+  listBox: { flex: 1, borderRadius: 20 },
   list: { flexGrow: 1 },
 });

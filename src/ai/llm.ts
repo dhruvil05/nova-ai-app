@@ -15,11 +15,20 @@ export * from './types';
 /** Models that rejected tools since the app started, so they are not asked again. */
 const noToolSupport = new Set<string>();
 
+type RequestGuard = (request: ChatRequest) => Promise<ChatRequest>;
+let guard: RequestGuard | null = null;
+
+/** Set once at startup: every request passes through it before it leaves the phone (src/ai/privacy.ts). */
+export function setRequestGuard(next: RequestGuard | null) {
+  guard = next;
+}
+
 /**
  * Streams a reply and resolves once it is complete. If the model does not
  * support tools (many local and OpenRouter models), asks again without them.
  */
-export async function chat(request: ChatRequest): Promise<ChatResult> {
+export async function chat(original: ChatRequest): Promise<ChatResult> {
+  const request = guard ? await guard(original) : original;
   const { provider } = request;
   if (!provider.model) throw new LlmError('No model selected. Choose one in Settings.');
   if (!request.tools?.length) return stream(request);

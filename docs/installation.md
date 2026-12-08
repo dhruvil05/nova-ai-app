@@ -48,7 +48,7 @@ Open Nova's development build on the phone and scan the QR code.
 
 ## Database
 
-There's nothing to set up. Nova creates its SQLite database, `nova.db`, on first launch and applies migrations automatically. See [architecture.md](architecture.md#data) for the schema.
+There's nothing to set up. Nova creates its encrypted SQLite database, `nova-secure.db`, on first launch and applies migrations automatically. On the web preview it is a plain `nova.db`. See [architecture.md](architecture.md#data) for the schema.
 
 ## Next steps
 

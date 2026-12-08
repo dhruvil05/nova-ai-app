@@ -56,10 +56,10 @@ src/
 ├── db/                     # migrate.ts and one repository per table
 ├── services/               # reminders, photo attachments, voice typing, music library, player, files
 ├── store/                  # Zustand: chat, providers, notes, privacy
-├── components/             # Message bubbles, tool cards, note cards, composer, dialogs, Markdown
+├── components/             # ui.tsx (shared building blocks), message bubbles, tool cards, note cards, composer, dialogs, Markdown
 ├── hooks/                  # useHover
 ├── lib/                    # Secure keys, confirm, unlock, navigation, formatting
-└── theme.ts                # Colours, spacing, radii
+└── theme.ts                # Colours, gradient, shadows, type scale, spacing, radii
 modules/                    # Nova's own native modules (Kotlin): nova-media (songs, tags), nova-docs (PDF and Word text), wake-word (Porcupine service)
 test/                       # Jest tests and the SQLite test adapter
 docs/                       # This documentation and screenshots

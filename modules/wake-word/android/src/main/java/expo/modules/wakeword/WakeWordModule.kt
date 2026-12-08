@@ -1,13 +1,18 @@
 package expo.modules.wakeword
 
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -36,6 +41,16 @@ class WakeWordModule : Module() {
     "enabled" to WakeWord.isEnabled(context)
   )
 
+  /** Locked: the lock screen is up, or would be if Nova weren't showing over it. */
+  private fun isLocked(): Boolean =
+    (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked
+
+  /** Tells JavaScript when the phone locks or unlocks, so Nova can hide or show the user's things. */
+  private var lockReceiver: BroadcastReceiver? = null
+
+  /** The voice ID recording in progress, if any. */
+  private var enrollment: VoiceId.Enrollment? = null
+
   private fun command(action: String) {
     if (!WakeWord.running) return
     context.startService(Intent(context, WakeWordService::class.java).setAction(action))
@@ -44,7 +59,7 @@ class WakeWordModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NovaWakeWord")
 
-    Events("onWake", "onError", "onStateChange")
+    Events("onWake", "onError", "onStateChange", "onLockChange", "onEnrollProgress", "onEnrollDone")
 
     // While JavaScript listens and Nova has a window, wakes go to it; otherwise the service opens Nova instead.
     OnStartObserving("onWake") {
@@ -66,14 +81,110 @@ class WakeWordModule : Module() {
     OnCreate {
       WakeWord.onError = { message -> sendEvent("onError", mapOf("message" to message)) }
       WakeWord.onStateChange = { sendEvent("onStateChange", state()) }
+      val receiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+          sendEvent("onLockChange", mapOf("locked" to isLocked()))
+        }
+      }
+      val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_USER_PRESENT)
+        addAction(Intent.ACTION_SCREEN_OFF)
+        addAction(Intent.ACTION_SCREEN_ON)
+      }
+      // System broadcasts still arrive with NOT_EXPORTED, and other apps can't fake them.
+      ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+      lockReceiver = receiver
     }
     OnDestroy {
       WakeWord.onWake = null
       WakeWord.onError = null
       WakeWord.onStateChange = null
+      lockReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+      lockReceiver = null
+      enrollment?.cancel()
+      enrollment = null
     }
 
     Function("getState") { state() }
+
+    /** Voice ID: whether the owner's voice has been learned. */
+    Function("hasVoiceProfile") { VoiceId.hasProfile(context) }
+
+    Function("deleteVoiceProfile") {
+      enrollment?.cancel()
+      VoiceId.deleteProfile(context)
+    }
+
+    /**
+     * Records the owner speaking until Eagle has learned their voice,
+     * sending onEnrollProgress and then onEnrollDone. The wake word must be
+     * paused first, so the microphone is free.
+     */
+    Function("startVoiceEnrollment") { accessKey: String ->
+      enrollment?.cancel()
+      lateinit var job: VoiceId.Enrollment
+      job = VoiceId.Enrollment(
+        context,
+        accessKey,
+        onProgress = { percent -> sendEvent("onEnrollProgress", mapOf("percent" to percent)) },
+        onDone = { saved, error ->
+          if (enrollment === job) enrollment = null
+          sendEvent("onEnrollDone", mapOf("saved" to saved, "error" to error))
+        },
+      )
+      enrollment = job
+      job.start()
+    }
+
+    Function("stopVoiceEnrollment") { enrollment?.cancel() }
+
+    /**
+     * How much a recorded request (a 16 kHz WAV file) sounds like the owner,
+     * from 0 to 1, or null if there wasn't enough speech. Runs off the main thread.
+     */
+    AsyncFunction("verifySpeaker") { accessKey: String, wavPath: String ->
+      try {
+        VoiceId.verify(context, accessKey, wavPath)
+      } catch (e: IllegalArgumentException) {
+        throw CodedException(e.message ?: "The recording couldn't be read.")
+      } catch (e: Exception) {
+        throw CodedException(VoiceId.describe(e))
+      }
+    }
+
+    /** True while the phone is locked, even when Nova is showing over the lock screen. */
+    Function("isDeviceLocked") { isLocked() }
+
+    /**
+     * Shows Android's own unlock prompt (fingerprint, face or PIN) over the
+     * lock screen. Resolves true once the phone is unlocked, false if the
+     * user cancels or it fails. Nova never sees the fingerprint or PIN.
+     */
+    AsyncFunction("requestUnlock") { promise: Promise ->
+      val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+      if (!keyguard.isDeviceLocked) {
+        promise.resolve(true)
+        return@AsyncFunction
+      }
+      val activity = appContext.currentActivity
+      if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        promise.resolve(false)
+        return@AsyncFunction
+      }
+      activity.runOnUiThread {
+        keyguard.requestDismissKeyguard(activity, object : KeyguardManager.KeyguardDismissCallback() {
+          override fun onDismissSucceeded() {
+            promise.resolve(true)
+          }
+          override fun onDismissCancelled() {
+            promise.resolve(false)
+          }
+          override fun onDismissError() {
+            promise.resolve(false)
+          }
+        })
+      }
+    }
 
     // Must be called while Nova is on screen: Android 14+ only lets a visible app start listening.
     Function("start") { options: StartOptions ->

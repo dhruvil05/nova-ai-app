@@ -17,6 +17,7 @@ export const chatTools: Tool[] = [
       required: ['query'],
     },
     icon: 'search',
+    readsOnly: true,
     label: (input, result) =>
       result
         ? `Searched chats for “${shown(input.query)}” · ${result.count === 0 ? 'nothing found' : `${result.count} found`}`

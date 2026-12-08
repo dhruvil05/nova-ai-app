@@ -1,8 +1,17 @@
 package expo.modules.novadocs
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.util.Xml
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
@@ -24,6 +33,8 @@ class NovaDocsModule : Module() {
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   private var pdfBoxReady = false
+  private val latin: TextRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+  private val devanagari: TextRecognizer by lazy { TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()) }
 
   override fun definition() = ModuleDefinition {
     Name("NovaDocs")
@@ -44,6 +55,68 @@ class NovaDocsModule : Module() {
         result(error = "Couldn't read this file: ${e.message ?: e.javaClass.simpleName}")
       }
     }
+
+    // OCR on the phone: the text in a photo, or in the page images of a scanned PDF. Same { text, pages, error } shape.
+    AsyncFunction("recognizeText") { uri: String, kind: String ->
+      try {
+        when (kind) {
+          "pdf" -> scannedPdfText(uri)
+          "image" -> result(text = recognize(InputImage.fromFilePath(context, Uri.parse(uri))))
+          else -> result(error = "Nova can't read text from this kind of file.")
+        }
+      } catch (e: SecurityException) {
+        result(error = "This PDF is password-protected.")
+      } catch (e: OutOfMemoryError) {
+        result(error = "This file is too large to read on this phone.")
+      } catch (e: Exception) {
+        result(error = "Couldn't read the text in this file: ${e.message ?: e.javaClass.simpleName}")
+      }
+    }
+  }
+
+  /**
+   * Runs both recognisers and keeps the one that read more letters: the
+   * Latin model reads English, the Devanagari one Hindi (and the English in it).
+   * shortcut: one script per image; a page mixing both keeps the better half. Upgrade by merging blocks if users need it.
+   */
+  private fun recognize(image: InputImage): String {
+    val english = Tasks.await(latin.process(image)).text
+    val hindi = Tasks.await(devanagari.process(image)).text
+    val letters = { s: String -> s.count { it.isLetter() } }
+    return if (letters(hindi) > letters(english)) hindi else english
+  }
+
+  /** Renders each page of a PDF to an image and reads it, up to MAX_OCR_PAGES pages. */
+  private fun scannedPdfText(uri: String): Map<String, Any?> {
+    val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(uri), "r") ?: throw Exception("the file could not be opened")
+    descriptor.use {
+      PdfRenderer(it).use { renderer ->
+        val text = StringBuilder()
+        val count = renderer.pageCount
+        for (index in 0 until minOf(count, MAX_OCR_PAGES)) {
+          renderer.openPage(index).use { page ->
+            // About 200 dpi, enough for ML Kit, capped so a poster-sized page doesn't run out of memory.
+            val scale = minOf(200f / 72f, MAX_SIDE / maxOf(page.width, page.height).toFloat())
+            val bitmap = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+            try {
+              bitmap.eraseColor(Color.WHITE)
+              page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+              if (text.isNotEmpty()) text.append("\n\n")
+              text.append(recognize(InputImage.fromBitmap(bitmap, 0)))
+            } finally {
+              bitmap.recycle()
+            }
+          }
+        }
+        val note = if (count > MAX_OCR_PAGES) "\n\n[Nova read the first $MAX_OCR_PAGES of $count pages.]" else ""
+        return result(text = text.toString() + note, pages = count)
+      }
+    }
+  }
+
+  companion object {
+    private const val MAX_OCR_PAGES = 100
+    private const val MAX_SIDE = 3000f
   }
 
   private fun result(text: String = "", pages: Int? = null, error: String? = null): Map<String, Any?> =

@@ -5,7 +5,7 @@ import type { Note } from '@/db/notesRepo';
 import { formatDate } from '@/lib/format';
 import { Radius, Spacing, useColors } from '@/theme';
 
-import { Icon } from './Icon';
+import { Badge } from './ui';
 
 /** The title to show: the note's own, or else its first line. */
 export function noteTitle(note: Pick<Note, 'title' | 'body'>) {
@@ -24,35 +24,32 @@ export const NoteCard = memo(function NoteCard({ note, onPress }: { note: Note; 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}${note.isPrivate ? ', private' : ''}${note.createdBy === 'ai' ? ', written by Nova' : ''}`}
-      style={({ pressed }) => [styles.card, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface }]}>
+      style={({ pressed }) => [
+        styles.card,
+        { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow },
+        pressed && { transform: [{ scale: 0.985 }] },
+      ]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
           {title}
         </Text>
-        {note.isPrivate && <Icon name="lock" size={16} color={colors.textSecondary} />}
-        {note.createdBy === 'ai' && (
-          <View style={[styles.badge, { backgroundColor: colors.surfaceStrong }]}>
-            <Icon name="sparkles" size={12} color={colors.accent} />
-            <Text style={[styles.badgeText, { color: colors.accent }]}>AI</Text>
-          </View>
-        )}
+        {note.isPrivate && <Badge label="Private" icon="lock" />}
+        {note.createdBy === 'ai' && <Badge label="AI" icon="sparkles" tone="accent" />}
       </View>
       {!!preview && (
         <Text style={[styles.preview, { color: colors.textSecondary }]} numberOfLines={2}>
           {preview}
         </Text>
       )}
-      <Text style={[styles.date, { color: colors.textSecondary }]}>{formatDate(note.updatedAt)}</Text>
+      <Text style={[styles.date, { color: colors.textTertiary }]}>{formatDate(note.updatedAt)}</Text>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  card: { borderRadius: Radius.md, padding: Spacing.lg, gap: Spacing.xs },
+  card: { borderRadius: Radius.lg, padding: Spacing.lg, gap: 6 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  title: { flex: 1, fontSize: 16, fontWeight: '600' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: Radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  title: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
   preview: { fontSize: 14, lineHeight: 20 },
   date: { fontSize: 12, marginTop: 2 },
 });

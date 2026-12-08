@@ -6,7 +6,7 @@ import { useHover } from '@/hooks/useHover';
 import { MAX_IMAGES, pickImages, type ImageAttachment } from '@/services/attachments';
 import { startDictation, type Dictation } from '@/services/dictation';
 import { useVoiceStore } from '@/store/voiceStore';
-import { noWebOutline, Radius, Spacing, useColors } from '@/theme';
+import { GradientFill, noWebOutline, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 
@@ -104,7 +104,7 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
   const borderColor = focused ? colors.accent : hovered && !disabled ? colors.borderStrong : colors.border;
 
   return (
-    <View style={[styles.bar, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
+    <View style={[styles.bar, { backgroundColor: colors.background }]}>
       {editing && (
         <View style={styles.editBar}>
           <Icon name="edit" size={14} color={colors.textSecondary} />
@@ -134,7 +134,12 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
       {notice && <Text style={[styles.notice, { color: colors.danger }]}>{notice}</Text>}
       <View
         {...hoverProps}
-        style={[styles.field, { backgroundColor: colors.surface, borderColor }, disabled && styles.disabled]}>
+        style={[
+          styles.field,
+          { backgroundColor: colors.surface, borderColor, boxShadow: colors.shadowStrong },
+          focused && { borderColor: colors.accent },
+          disabled && styles.disabled,
+        ]}>
         {!editing && (
           <Pressable
             onPress={attach}
@@ -150,7 +155,7 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
           value={text}
           onChangeText={setText}
           placeholder={listening ? 'Listening…' : 'Message Nova'}
-          placeholderTextColor={colors.textSecondary}
+          placeholderTextColor={colors.textTertiary}
           multiline
           editable={!disabled}
           autoFocus={editing}
@@ -193,10 +198,9 @@ const BUTTON: Record<Mode, { icon: IconName; label: string }> = {
 function RoundButton({ mode, active, onPress }: { mode: Mode; active: boolean; onPress: () => void }) {
   const colors = useColors();
   const [hovered, setHovered] = useState(false);
-  const background =
-    mode === 'stop' ? colors.text : mode === 'listening' || (mode === 'send' && active) ? colors.accent : colors.surfaceStrong;
-  const color =
-    mode === 'stop' ? colors.background : mode === 'listening' || (mode === 'send' && active) ? colors.onAccent : colors.textSecondary;
+  const brand = mode === 'listening' || (mode === 'send' && active);
+  const background = mode === 'stop' ? colors.text : brand ? colors.accent : colors.surfaceStrong;
+  const color = mode === 'stop' ? colors.background : brand ? colors.onAccent : colors.textSecondary;
   const { icon, label } = BUTTON[mode];
 
   return (
@@ -209,7 +213,9 @@ function RoundButton({ mode, active, onPress }: { mode: Mode; active: boolean; o
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: background, opacity: active && pressed ? 0.7 : active && hovered ? 0.85 : 1 },
+        { backgroundColor: background, opacity: active && hovered ? 0.85 : 1 },
+        brand && { ...GradientFill, boxShadow: '0px 4px 12px rgba(113, 88, 245, 0.4)' },
+        active && pressed && { transform: [{ scale: 0.9 }] },
       ]}>
       <Icon name={icon} size={mode === 'stop' ? 16 : 18} color={color} />
     </Pressable>
@@ -219,18 +225,18 @@ function RoundButton({ mode, active, onPress }: { mode: Mode; active: boolean; o
 const styles = StyleSheet.create({
   bar: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.md,
   },
   field: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.sm,
-    borderRadius: 24,
+    borderRadius: 26,
     borderWidth: 1,
     paddingLeft: Spacing.sm,
-    paddingRight: 5,
-    paddingVertical: 5,
+    paddingRight: 6,
+    paddingVertical: 6,
   },
   disabled: { opacity: 0.6 },
   attach: { width: 34, height: 36, marginBottom: (MIN_HEIGHT - 36) / 2, alignItems: 'center', justifyContent: 'center' },

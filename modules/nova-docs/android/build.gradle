@@ -19,4 +19,7 @@ android {
 dependencies {
   // PDF text extraction (spec §10.3). Apache License 2.0.
   implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+  // On-phone OCR for scanned PDFs and photos: Latin (English) and Devanagari (Hindi) models bundled in the app.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'
 }

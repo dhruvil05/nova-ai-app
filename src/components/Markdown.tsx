@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { Fragment, memo, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { openLink } from '@/lib/openLink';
 import { Radius, Spacing, useColors, type ThemeColors } from '@/theme';
 
 import { Icon } from './Icon';
@@ -122,7 +123,7 @@ function renderInline(text: string, colors: ThemeColors): ReactNode[] {
     const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
     if (link) {
       return (
-        <Text key={i} style={{ color: colors.accent }} onPress={() => Linking.openURL(link[2]).catch(() => {})}>
+        <Text key={i} style={{ color: colors.accent }} onPress={() => void openLink(link[2])}>
           {link[1]}
         </Text>
       );
@@ -263,7 +264,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   italic: { fontStyle: 'italic' },
   inlineCode: { fontFamily: mono, fontSize: 14 },
-  codeBlock: { borderRadius: Radius.sm, overflow: 'hidden' },
+  codeBlock: { borderRadius: Radius.md, overflow: 'hidden' },
   codeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -276,7 +277,7 @@ const styles = StyleSheet.create({
   codeCopy: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   codeScroll: { padding: Spacing.md },
   code: { fontFamily: mono, fontSize: 13, lineHeight: 19 },
-  table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.sm, overflow: 'hidden' },
+  table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.md, overflow: 'hidden' },
   tableRow: { flexDirection: 'row' },
   tableCell: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm },
   tableText: { fontSize: 14, lineHeight: 20 },

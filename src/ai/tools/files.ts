@@ -1,5 +1,6 @@
 import { getFile, listFiles, type FileSummary } from '@/db/filesRepo';
 import { formatSize } from '@/lib/format';
+import { findPassages } from '@/lib/passages';
 import { saveTextFile } from '@/services/files';
 
 import { integerInput, localDateTime, shown, stringInput, type Tool } from './tool';
@@ -16,7 +17,7 @@ const MAX_CHARS = 60_000;
 /** Largest file the AI may write. */
 const MAX_SAVE_CHARS = 200_000;
 
-const KIND = { pdf: 'PDF', docx: 'Word', txt: 'text', other: 'other' } as const;
+const KIND = { pdf: 'PDF', docx: 'Word', txt: 'text', image: 'photo (text read from it)', other: 'other' } as const;
 
 /** A file as the model sees it in a list. */
 const describe = (file: FileSummary) => ({
@@ -58,6 +59,7 @@ export const fileTools: Tool[] = [
       properties: { query: { type: 'string', description: 'Words to look for, e.g. "resume" or "electricity bill". Empty for the latest files.' } },
     },
     icon: 'folder',
+    readsOnly: true,
     label: (input, result) => {
       const query = shown(input.query);
       const found = result && (result.count === 0 ? ' · nothing found' : ` · ${result.count} found`);
@@ -65,7 +67,7 @@ export const fileTools: Tool[] = [
     },
     run: async (input, { db }) => {
       const query = stringInput(input, 'query', { required: false, max: 200 });
-      const files = await listFiles(db, { query, limit: MAX_RESULTS });
+      const files = await listFiles(db, { query, limit: MAX_RESULTS, forAi: true });
       if (!files.length) {
         return {
           count: 0,
@@ -91,6 +93,7 @@ export const fileTools: Tool[] = [
       required: ['id'],
     },
     icon: 'fileText',
+    readsOnly: true,
     label: (input, result) => {
       const name = result && typeof result.name === 'string' ? result.name : `file ${shown(input.id)}`;
       return `${result ? 'Read' : 'Reading'} ${shown(name)}`;
@@ -99,7 +102,7 @@ export const fileTools: Tool[] = [
       const id = fileId(input);
       const maxChars = integerInput(input, 'max_chars', { min: 500, max: MAX_CHARS }) ?? DEFAULT_CHARS;
       const start = integerInput(input, 'start', { min: 0 }) ?? 0;
-      const file = await getFile(db, id);
+      const file = await getFile(db, id, { forAi: true });
       if (!file) throw new Error(`There is no file with id ${id}. Use list_files to find it.`);
       if (file.status === 'pending') {
         return { id, name: file.name, message: 'Nova is still reading the text of this file. Try again in a moment.' };
@@ -125,6 +128,38 @@ export const fileTools: Tool[] = [
         }),
         text: file.text.slice(start, end),
       };
+    },
+  },
+  {
+    name: 'search_file',
+    description:
+      'Finds the parts of one file from list_files that mention the given words, best matches first, each with where it starts. Use it on long files instead of reading them from the start; then read_file with that start to read more around a match.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', description: 'The file id from list_files.' },
+        query: { type: 'string', description: 'Words to look for, e.g. "notice period" or "premium due date".' },
+        max_results: { type: 'integer', description: 'How many passages, up to 10. Default 5.' },
+      },
+      required: ['id', 'query'],
+    },
+    icon: 'search',
+    readsOnly: true,
+    label: (input, result) => {
+      const name = result && typeof result.name === 'string' ? result.name : `file ${shown(input.id)}`;
+      const found = result && (result.count === 0 ? ' · nothing found' : ` · ${result.count} found`);
+      return `Searched ${shown(name)} for “${shown(input.query)}”${found || ''}`;
+    },
+    run: async (input, { db }) => {
+      const id = fileId(input);
+      const query = stringInput(input, 'query', { max: 200 });
+      const limit = integerInput(input, 'max_results', { min: 1, max: 10 }) ?? 5;
+      const file = await getFile(db, id, { forAi: true });
+      if (!file) throw new Error(`There is no file with id ${id}. Use list_files to find it.`);
+      if (!file.text) return { id, name: file.name, count: 0, message: file.error ?? 'Nova has no text for this file yet.' };
+      const passages = findPassages(file.text, query, limit);
+      if (!passages.length) return { id, name: file.name, count: 0, message: `Nothing in this file mentions "${query}". Try other words, or read_file it.` };
+      return { id, name: file.name, total_chars: file.text.length, count: passages.length, passages };
     },
   },
   {

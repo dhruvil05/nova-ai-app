@@ -7,6 +7,8 @@ import { toChatHistory } from '@/ai/history';
 import { systemPrompt } from '@/ai/prompt';
 import { updateSummary } from '@/ai/summary';
 import { suggestTitle } from '@/ai/title';
+import { loadAiPrivacy } from '@/ai/privacy';
+import { LOCKED_TOOLS, needsUnlockWhenVoiceTrusted, PRIVATE_TOOLS, TOOLS, withoutAreas } from '@/ai/tools';
 import {
   addMessage,
   createConversation,
@@ -23,6 +25,7 @@ import { getSetting } from '@/db/settingsRepo';
 import { confirm } from '@/lib/confirm';
 import type { ImageAttachment } from '@/services/attachments';
 
+import { useLockStore } from './lockStore';
 import { activeProviderConfig } from './providerStore';
 
 // Streaming text is flushed to the UI at most this often, so long replies stay smooth.
@@ -38,6 +41,11 @@ const EMPTY_DRAFT: Draft = { text: '', reasoning: '' };
 
 interface ChatState {
   conversationId: number | null;
+  /**
+   * The chat started while the phone was locked. Locked, Nova only talks in
+   * this chat, so whoever is holding the phone can't continue the owner's chats.
+   */
+  restrictedChatId: number | null;
   messages: Message[];
   /** The reply being streamed, or null when nothing is in flight. Empty while tools run. */
   streaming: Draft | null;
@@ -48,7 +56,7 @@ interface ChatState {
   /** Asks for a reply again after a failed request. */
   retry: (db: SQLiteDatabase) => Promise<void>;
   /** Replaces the latest reply with a new one. */
-  regenerate: (db: SQLiteDatabase) => Promise<void>;
+  regenerate: (db: SQLiteDatabase, options?: { voice?: boolean }) => Promise<void>;
   /** Replaces the last user message with new text, and its reply with a new one. */
   editLast: (db: SQLiteDatabase, text: string) => Promise<void>;
   stop: () => void;
@@ -110,6 +118,15 @@ export const useChatStore = create<ChatState>((set, get) => {
       return;
     }
 
+    // Locked, anyone could be talking: only a chat started while locked, no personal context, safe tools only.
+    const restricted = useLockStore.getState().restricted();
+    // Locked, but Voice ID recognised the owner: everything can be read, changes need an unlock.
+    const voiceTrusted = useLockStore.getState().voiceTrusted();
+    if (restricted && conversationId !== get().restrictedChatId) {
+      set({ streaming: null, error: 'Unlock your phone to continue this chat.' });
+      return;
+    }
+
     controller = new AbortController();
     const signal = controller.signal;
     const isOpen = () => get().conversationId === conversationId;
@@ -130,19 +147,36 @@ export const useChatStore = create<ChatState>((set, get) => {
     set({ streaming: EMPTY_DRAFT, error: null });
     // The first answer in a chat is when it gets its real title.
     const firstExchange = get().messages.filter((m) => m.role === 'user').length === 1;
+    /** The owner unlocked the phone partway: answer again with full access. */
+    let answerAgain = false;
 
     try {
-      const [memories, aboutUser, replyStyle, { summary }] = await Promise.all([
-        listMemories(db),
-        getSetting(db, 'about_user'),
-        getSetting(db, 'reply_style'),
-        getConversationSummary(db, conversationId),
-      ]);
-      const { finished } = await runAgent({
+      const privacy = await loadAiPrivacy(db);
+      // Private mode sends nothing personal, like the locked mode but without asking to unlock.
+      const tools = withoutAreas(restricted ? LOCKED_TOOLS : privacy.privateMode ? PRIVATE_TOOLS : TOOLS, privacy.off);
+      const system = restricted || privacy.privateMode
+        ? systemPrompt({ voice, restricted, privateMode: privacy.privateMode, off: privacy.off })
+        : await (async () => {
+            const [memories, aboutUser, replyStyle, { summary }] = await Promise.all([
+              listMemories(db),
+              getSetting(db, 'about_user'),
+              getSetting(db, 'reply_style'),
+              getConversationSummary(db, conversationId),
+            ]);
+            return systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice, voiceTrusted, off: privacy.off });
+          })();
+      const { finished, unlocked } = await runAgent({
         provider,
-        system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice }),
+        system,
         history: await toChatHistory(get().messages),
-        context: { db, conversationId },
+        context: {
+          db,
+          conversationId,
+          unlock: restricted || voiceTrusted ? () => useLockStore.getState().requestUnlock() : undefined,
+        },
+        tools,
+        askBeforeReading: privacy.askBeforeSending,
+        needsUnlock: voiceTrusted ? needsUnlockWhenVoiceTrusted : undefined,
         signal,
         onDelta: (delta) => {
           if (delta.type === 'text') draft.text += delta.text;
@@ -153,12 +187,16 @@ export const useChatStore = create<ChatState>((set, get) => {
         // A confirmation answered after Stop counts as no.
         ask: async (prompt) => (await confirm(prompt.title, prompt.message, prompt.action)) && !signal.aborted,
       });
-      if (!finished && isOpen()) {
-        set({ error: `Nova stopped after ${MAX_ROUNDS} rounds of tool use to avoid a loop. Ask again to carry on.` });
+      if (unlocked) {
+        answerAgain = true;
+      } else {
+        if (!finished && isOpen()) {
+          set({ error: `Nova stopped after ${MAX_ROUNDS} rounds of tool use to avoid a loop. Ask again to carry on.` });
+        }
+        if (finished && firstExchange) void nameConversation(db, conversationId, provider);
+        // Older messages that no longer fit go into the chat's summary, in the background.
+        if (finished) void updateSummary(db, conversationId, provider);
       }
-      if (finished && firstExchange) void nameConversation(db, conversationId, provider);
-      // Older messages that no longer fit go into the chat's summary, in the background.
-      if (finished) void updateSummary(db, conversationId, provider);
     } catch (error) {
       if (isAbortError(error)) {
         // Stopped by the user: keep whatever text arrived.
@@ -173,13 +211,15 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (controller?.signal === signal) controller = null;
       if (isOpen()) set({ streaming: null });
     }
+    // The steps taken while locked are replaced by a full answer.
+    if (answerAgain && isOpen()) await get().regenerate(db, { voice });
   }
 
   /**
    * Deletes messages[from] and everything after it, adds `newMessage` as a
    * user message if given, and asks for a new reply.
    */
-  async function redo(db: SQLiteDatabase, from: number, newMessage?: Pick<MessageInput, 'text' | 'images'>) {
+  async function redo(db: SQLiteDatabase, from: number, newMessage?: Pick<MessageInput, 'text' | 'images'>, voice = false) {
     const { conversationId, messages, streaming } = get();
     if (conversationId === null || streaming !== null || from < 0 || from > messages.length) return;
     set({ streaming: EMPTY_DRAFT, error: null });
@@ -192,11 +232,12 @@ export const useChatStore = create<ChatState>((set, get) => {
       set({ streaming: null, error: `Could not update the chat: ${error instanceof Error ? error.message : error}` });
       return;
     }
-    await reply(db, conversationId);
+    await reply(db, conversationId, voice);
   }
 
   return {
     conversationId: null,
+    restrictedChatId: null,
     messages: [],
     streaming: null,
     error: null,
@@ -213,10 +254,16 @@ export const useChatStore = create<ChatState>((set, get) => {
       // Mark the request as in flight right away so a double tap cannot send twice.
       set({ streaming: EMPTY_DRAFT, error: null });
       let conversationId = get().conversationId;
+      const restricted = useLockStore.getState().restricted();
+      // Locked, a new chat is started rather than adding to one the owner may have open.
+      if (restricted && conversationId !== get().restrictedChatId) {
+        conversationId = null;
+        set({ conversationId: null, messages: [] });
+      }
       try {
         if (conversationId === null) {
           conversationId = await createConversation(db, titleFrom(trimmed || 'Photo'));
-          set({ conversationId });
+          set(restricted ? { conversationId, restrictedChatId: conversationId } : { conversationId });
         }
         const message = await addMessage(db, conversationId, {
           role: 'user',
@@ -238,10 +285,10 @@ export const useChatStore = create<ChatState>((set, get) => {
       await reply(db, conversationId);
     },
 
-    regenerate: async (db) => {
+    regenerate: async (db, options) => {
       // Everything after the last user message is the reply being replaced, tool steps included.
       const lastUser = get().messages.findLastIndex((m) => m.role === 'user');
-      if (lastUser >= 0) await redo(db, lastUser + 1);
+      if (lastUser >= 0) await redo(db, lastUser + 1, undefined, options?.voice);
     },
 
     editLast: async (db, text) => {

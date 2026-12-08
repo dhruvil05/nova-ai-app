@@ -18,8 +18,11 @@ export interface Dictation {
 interface Handlers {
   /** Everything heard so far in this session, final and in-progress words together. */
   onText: (text: string) => void;
-  /** Listening has ended, with a message if it ended because of a problem. */
-  onEnd: (error?: string) => void;
+  /**
+   * Listening has ended, with a message if it ended because of a problem,
+   * and the recording if `record` was set and the phone could make one.
+   */
+  onEnd: (error?: string, audioUri?: string) => void;
   /** BCP 47 language such as en-IN, hi-IN or gu-IN. Defaults to the phone's language. */
   language?: string;
   /**
@@ -27,6 +30,11 @@ interface Handlers {
    * after one sentence (a spoken question). Default true.
    */
   continuous?: boolean;
+  /**
+   * Also save what was heard as a 16 kHz WAV file (Android 13 and later),
+   * for voice ID. The caller deletes it.
+   */
+  record?: boolean;
 }
 
 /** The phone's language, such as en-IN or hi-IN, so recognition matches how the user speaks. */
@@ -65,8 +73,19 @@ function describe(event: ExpoSpeechRecognitionErrorEvent, lang: string): string 
   }
 }
 
+/** Whether this phone can save what it hears to a file while recognising it (Android 13 and later). */
+export async function canRecordSpeech(): Promise<boolean> {
+  if (process.env.EXPO_OS === 'web' || !requireOptionalNativeModule('ExpoSpeechRecognition')) return false;
+  const { ExpoSpeechRecognitionModule: speech } = await import('expo-speech-recognition');
+  try {
+    return speech.supportsRecording();
+  } catch {
+    return false;
+  }
+}
+
 /** Starts listening. Throws with a message to show if voice typing can't start. */
-export async function startDictation({ onText, onEnd, language, continuous = true }: Handlers): Promise<Dictation> {
+export async function startDictation({ onText, onEnd, language, continuous = true, record = false }: Handlers): Promise<Dictation> {
   // The web build uses the browser's own speech API; the phone needs the native module in its build.
   if (process.env.EXPO_OS !== 'web' && !requireOptionalNativeModule('ExpoSpeechRecognition')) {
     throw new Error('Voice typing needs a newer build of Nova than the one installed on this phone.');
@@ -85,6 +104,8 @@ export async function startDictation({ onText, onEnd, language, continuous = tru
   // In continuous mode Android sends each pause as its own final segment, so finished segments are kept here.
   let finished = '';
   let error: string | undefined;
+  let audioUri: string | undefined;
+  const recording = record && process.env.EXPO_OS !== 'web' && speech.supportsRecording();
   const subscriptions = [
     speech.addListener('result', (event) => {
       const heard = event.results[0]?.transcript ?? '';
@@ -94,17 +115,27 @@ export async function startDictation({ onText, onEnd, language, continuous = tru
     speech.addListener('error', (event) => {
       error ??= describe(event, lang);
     }),
+    speech.addListener('audioend', (event) => {
+      if (event.uri) audioUri = event.uri;
+    }),
     speech.addListener('end', () => {
       for (const subscription of subscriptions) subscription.remove();
       releaseWakeWord('dictation');
-      onEnd(error);
+      onEnd(error, audioUri);
     }),
   ];
 
   // The wake word lets go of the microphone while Nova listens.
   holdWakeWord('dictation');
   try {
-    speech.start({ lang, interimResults: true, continuous, maxAlternatives: 1, addsPunctuation: true });
+    speech.start({
+      lang,
+      interimResults: true,
+      continuous,
+      maxAlternatives: 1,
+      addsPunctuation: true,
+      ...(recording && { recordingOptions: { persist: true } }),
+    });
   } catch (startError) {
     for (const subscription of subscriptions) subscription.remove();
     releaseWakeWord('dictation');

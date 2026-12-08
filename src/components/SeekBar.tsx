@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 
 import { formatDuration } from '@/lib/format';
-import { Spacing, useColors } from '@/theme';
+import { GradientFill, Spacing, useColors } from '@/theme';
 
 const HEIGHT = 4;
 const THUMB = 14;
@@ -45,11 +45,11 @@ export function SeekBar({ position, duration, onSeek }: { position: number; dura
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => onSeek(Math.min(duration, Math.max(0, position + (e.nativeEvent.actionName === 'increment' ? 10 : -10))))}>
         <View style={[styles.track, { backgroundColor: colors.surfaceStrong }]}>
-          <View style={[styles.fill, { backgroundColor: colors.accent, width: `${fraction * 100}%` }]} />
+          <View style={[styles.fill, GradientFill, { width: `${fraction * 100}%` }]} />
         </View>
         <View
           pointerEvents="none"
-          style={[styles.thumb, { backgroundColor: colors.accent, left: fraction * width - THUMB / 2 }, dragging !== null && styles.thumbActive]}
+          style={[styles.thumb, { backgroundColor: colors.accent, boxShadow: '0px 2px 6px rgba(0, 0, 0, 0.25)', left: fraction * width - THUMB / 2 }, dragging !== null && styles.thumbActive]}
         />
       </View>
       <View style={styles.times}>

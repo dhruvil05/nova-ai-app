@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Field, IconButton, Row } from '@/components/ui';
+import { Button, EmptyState, IconButton, Row, SearchField } from '@/components/ui';
 import {
   deleteConversation,
   listConversations,
@@ -15,7 +15,7 @@ import { confirm } from '@/lib/confirm';
 import { formatDate } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { useChatStore } from '@/store/chatStore';
-import { Spacing, useColors } from '@/theme';
+import { Radius, Spacing, useColors } from '@/theme';
 
 /** Waits for a pause in typing before searching. */
 const SEARCH_DELAY_MS = 200;
@@ -80,26 +80,29 @@ export default function ConversationsScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={styles.header}>
-            <Button title="New chat" icon="newChat" variant="secondary" onPress={() => select(null)} />
-            <Field
-              label="Search chats"
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Words from a title or message"
-              returnKeyType="search"
-              right={query ? <IconButton icon="close" label="Clear search" color={colors.textSecondary} onPress={() => setQuery('')} /> : undefined}
-            />
+            <SearchField label="Search chats" value={query} onChangeText={setQuery} placeholder="Search titles and messages" />
+            <Button title="New chat" icon="newChat" onPress={() => select(null)} />
           </View>
         }
         ListEmptyComponent={
           conversations ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>{query.trim() ? 'No chats match.' : 'No chats yet.'}</Text>
+            query.trim() ? (
+              <Text style={[styles.empty, { color: colors.textSecondary }]}>No chats match.</Text>
+            ) : (
+              <EmptyState icon="history" title="No chats yet" message="Your conversations with Nova are kept here, on this phone." />
+            )
           ) : undefined
         }
         renderItem={({ item }) => (
-          <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, boxShadow: colors.shadow },
+              item.id === currentId && { borderColor: colors.accent, borderWidth: 1.5 },
+            ]}>
             <Row
               first
+              icon="sparkles"
               title={item.title}
               subtitle={item.match ? `${formatDate(item.updatedAt)} · ${snippet(item.match, query)}` : formatDate(item.updatedAt)}
               selected={item.id === currentId}
@@ -115,8 +118,8 @@ export default function ConversationsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { padding: Spacing.lg, gap: Spacing.sm },
+  list: { padding: Spacing.lg, gap: Spacing.md },
   header: { gap: Spacing.md, marginBottom: Spacing.xs },
-  card: { borderRadius: 12, overflow: 'hidden' },
+  card: { borderRadius: Radius.lg, overflow: 'hidden' },
   empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15 },
 });
