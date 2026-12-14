@@ -1,5 +1,8 @@
 import { fetch } from 'expo/fetch';
 
+import { deviceModelPath, listDeviceModels } from '@/services/deviceModels';
+
+import { chatWithDeviceModel } from './deviceEngine';
 import * as anthropic from './providers/anthropic';
 import * as openai from './providers/openai';
 import { LlmError, normalizeBaseUrl, type ChatRequest, type ChatResult, type ModelInfo, type ProviderConfig } from './types';
@@ -28,9 +31,13 @@ export function setRequestGuard(next: RequestGuard | null) {
  * support tools (many local and OpenRouter models), asks again without them.
  */
 export async function chat(original: ChatRequest): Promise<ChatResult> {
+  if (!original.provider.model) throw new LlmError('No model selected. Choose one in Settings.');
+  // A model on the phone sends nothing anywhere, so there is nothing to mask or log.
+  if (original.provider.kind === 'device') {
+    return chatWithDeviceModel(await deviceModelPath(original.provider.model), original);
+  }
   const request = guard ? await guard(original) : original;
   const { provider } = request;
-  if (!provider.model) throw new LlmError('No model selected. Choose one in Settings.');
   if (!request.tools?.length) return stream(request);
 
   const key = `${provider.kind} ${normalizeBaseUrl(provider.baseUrl)} ${provider.model}`;
@@ -76,6 +83,7 @@ function rejectsTools(error: unknown) {
 
 /** Lists the models a provider offers. Throws LlmError if the provider has no model list. */
 export async function listModels(provider: Omit<ProviderConfig, 'model'>): Promise<ModelInfo[]> {
+  if (provider.kind === 'device') return listDeviceModels();
   const adapter = provider.kind === 'anthropic' ? anthropic : openai;
   const { url, headers } = adapter.buildModelsRequest(provider);
   const response = await send(url, { method: 'GET', headers });
@@ -91,7 +99,7 @@ async function send(url: string, init: FetchInit) {
     response = await fetch(url, init);
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new LlmError(`Could not reach ${new URL(url).host}. Check the base URL and your internet connection.`);
+    throw new LlmError(`Could not reach ${new URL(url).host}. Check the base URL and your internet connection.`, undefined, true);
   }
   if (!response.ok) {
     throw new LlmError(await errorMessage(response), response.status);

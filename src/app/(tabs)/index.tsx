@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -34,7 +34,15 @@ export default function ChatScreen() {
   const colors = useColors();
   const provider = useActiveProvider();
   const providersLoaded = useProviderStore((s) => s.loaded);
-  const { messages, streaming, error, send, retry, regenerate, editLast, stop, open } = useChatStore();
+  const { messages, streaming, error, send, retry, regenerate, editLast, stop, open, warmUp, conversationId } = useChatStore();
+
+  // A model on the phone reads the prompt and tools while the user is still typing.
+  const phoneModel = provider?.kind === 'device' ? provider.model : null;
+  useFocusEffect(
+    useCallback(() => {
+      if (phoneModel) warmUp(db, phoneModel, conversationId);
+    }, [phoneModel, conversationId, warmUp, db])
+  );
   const busy = streaming !== null;
   const voiceActive = useVoiceStore((s) => s.active);
   const voiceError = useVoiceStore((s) => s.error);

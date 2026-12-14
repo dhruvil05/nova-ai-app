@@ -25,7 +25,9 @@ export type SettingKey =
   /** Voice ID: how closely a voice must match the owner's to be trusted while the phone is locked, 0 to 1. */
   | 'voice_id_threshold'
   /** JSON AiPrivacy (src/ai/privacy.ts): areas kept from the AI, hidden numbers, asking first, private mode. */
-  | 'ai_privacy';
+  | 'ai_privacy'
+  /** '1' to answer with the model on the phone when the online provider can't be reached. */
+  | 'offline_fallback';
 
 export async function getSetting(db: SQLiteDatabase, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>(

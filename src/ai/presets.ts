@@ -61,6 +61,15 @@ export const PRESETS: ProviderPreset[] = [
     hint: 'Create a key at platform.deepseek.com.',
   },
   {
+    id: 'phone',
+    label: 'On this phone',
+    kind: 'device',
+    baseUrl: '',
+    needsKey: false,
+    hint:
+      'Runs a model file (.gguf) on the phone itself: works without internet and nothing is sent anywhere. Replies are slower than online models. Add one with Choose or import a model; 1–4B models such as Qwen3 1.7B suit most phones.',
+  },
+  {
     id: 'local',
     label: 'Ollama / LM Studio',
     kind: 'openai',

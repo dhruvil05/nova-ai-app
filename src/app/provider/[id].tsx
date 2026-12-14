@@ -70,6 +70,7 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
 
   const preset = presetById(presetId);
   const flexibleFormat = presetId === 'custom' || presetId === 'local';
+  const onPhone = kind === 'device';
 
   // Keyed on the id, so reloading the profiles never replaces a key being typed.
   const existingId = existing?.id;
@@ -93,13 +94,13 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
     const input = { name: name.trim(), presetId, kind, baseUrl: baseUrl.trim().replace(/\/+$/, ''), model: model.trim() };
     const key = apiKey.trim();
     if (!input.name) return setError('Give this provider a name.');
-    if (!validUrl(input.baseUrl)) return setError('Enter a base URL starting with http:// or https://.');
+    if (!onPhone && !validUrl(input.baseUrl)) return setError('Enter a base URL starting with http:// or https://.');
     if (preset.needsKey && !key) return setError('Enter your API key.');
     // API keys never contain spaces or quotes; these mean a label or quotes were pasted along with it.
     if (/[\s"'`]/.test(key)) {
       return setError('The API key has spaces or quotes in it. Paste only the key itself, without a label such as "openrouter:".');
     }
-    if (!input.model) return setError('Choose or type a model.');
+    if (!input.model) return setError(onPhone ? 'Import or choose a model file.' : 'Choose or type a model.');
 
     setSaving(true);
     try {
@@ -159,6 +160,7 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
           </View>
         )}
 
+        {!onPhone && (
         <Field
           label="Base URL"
           value={baseUrl}
@@ -167,7 +169,9 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
           keyboardType="url"
           hint={kind === 'anthropic' ? 'Requests go to <base URL>/messages.' : 'Requests go to <base URL>/chat/completions.'}
         />
+        )}
 
+        {!onPhone && (
         <Field
           label={preset.needsKey ? 'API key' : 'API key (optional)'}
           value={apiKey}
@@ -183,10 +187,17 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
             />
           }
         />
+        )}
 
         <View style={styles.group}>
-          <Field label="Model" value={model} onChangeText={setModel} placeholder="Choose from the list or type a name" />
-          <Button title="Browse models" icon="search" variant="secondary" onPress={() => setPicking(true)} />
+          <Field
+            label="Model"
+            value={model}
+            onChangeText={setModel}
+            placeholder={onPhone ? 'Import a .gguf model file' : 'Choose from the list or type a name'}
+            editable={!onPhone}
+          />
+          <Button title={onPhone ? 'Choose or import a model' : 'Browse models'} icon="search" variant="secondary" onPress={() => setPicking(true)} />
         </View>
 
         {error && <Text style={[styles.error, { color: colors.danger }]}>{error}</Text>}

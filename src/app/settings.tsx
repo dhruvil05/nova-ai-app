@@ -103,6 +103,10 @@ export default function SettingsScreen() {
         />
       </Section>
 
+      <Section title="Offline AI" footer="Run a model on the phone itself: works without internet and nothing is sent anywhere.">
+        <Row first icon="download" title="Models on this phone" chevron onPress={() => router.push('/phone-models')} />
+      </Section>
+
       {active && (
         <Section title="Model" footer={`Used for every new message sent through ${active.name}.`}>
           <Row first icon="thinking" title="Model" value={active.model || 'Choose'} chevron onPress={() => router.push('/models')} />

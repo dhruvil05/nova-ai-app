@@ -83,8 +83,11 @@ sequenceDiagram
 | --- | --- |
 | `openai.ts` | OpenAI and every OpenAI-compatible service (Gemini, OpenRouter, Groq, DeepSeek, Ollama, LM Studio, custom) |
 | `anthropic.ts` | Anthropic's Messages API |
+| `device.ts` | Models on the phone (the **On this phone** provider), through `deviceEngine.ts` and llama.rn |
 
 They stream Server-Sent Events (`sse.ts`) and handle tool calls that arrive in pieces. They also pick up reasoning from either a separate field or `<think>…</think>` tags (`think.ts`), and report when a reply hit the 4,096-token limit. If a model rejects tools, `chat()` retries without them and remembers that for the rest of the session.
+
+Phone models never touch the network, so `chat()` skips the privacy filter and the "Sent to AI" log for them. `deviceEngine.ts` keeps one llama.cpp context loaded (8,192 tokens, CPU only) and frees it after 5 idle minutes or when Nova goes to the background. To make replies faster, the system prompt for phone models leaves out the time (it goes in the newest message instead), so llama.cpp can reuse its reading of the prompt and tools, and opening a chat loads the model and reads them ahead. When an online provider can't be reached and **Use the phone model when offline** is on, `chatStore` sends the request to the phone model instead.
 
 ## Data
 
@@ -196,5 +199,6 @@ Files ending in `.web.ts` replace their native twin in the web preview:
 | `services/musicLibrary` | Phone's songs and imported files | No phone library; imported songs kept in the database as data URIs |
 | `services/files` | Files in the app's storage; PDF and Word text read natively | Files kept in the database as data URIs; only text files are read; no open or share |
 | `services/attachments` | Photo files in the app's storage | Photos kept inside the message as data URIs |
+| `ai/deviceEngine` | Models on the phone through llama.rn | Unavailable |
 
 The web build's SQLite has no FTS5, so migration 3 skips `notes_fts` there and note search falls back to `LIKE`. Android always has FTS5.

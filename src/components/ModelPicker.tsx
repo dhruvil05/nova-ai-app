@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { listModels, type ModelInfo, type ProviderConfig } from '@/ai/llm';
+import { importDeviceModel } from '@/services/deviceModels';
 import { Spacing, useColors } from '@/theme';
 
 import { Button, Field, Row } from './ui';
@@ -25,7 +26,23 @@ export function ModelPicker({ config, selected, onSelect }: Props) {
 
   // Each fetch is tagged with its inputs, so a stale result is never shown for new ones.
   const requestKey = JSON.stringify([kind, baseUrl, apiKey, attempt]);
-  const missingUrl = !baseUrl.trim();
+  const onPhone = kind === 'device';
+  const missingUrl = !onPhone && !baseUrl.trim();
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const importModel = async () => {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const name = await importDeviceModel();
+      if (name) onSelect(name);
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setImporting(false);
+    }
+  };
 
   useEffect(() => {
     if (missingUrl) return;
@@ -62,7 +79,11 @@ export function ModelPicker({ config, selected, onSelect }: Props) {
           returnKeyType="done"
           onSubmitEditing={() => typed && onSelect(typed)}
         />
-        {showTyped && <Button title={`Use "${typed}"`} variant="secondary" onPress={() => onSelect(typed)} />}
+        {onPhone && (
+          <Button title="Import a model file (.gguf)" icon="add" variant="secondary" loading={importing} onPress={importModel} />
+        )}
+        {importError && <Text style={[styles.message, { color: colors.danger }]}>{importError}</Text>}
+        {!onPhone && showTyped && <Button title={`Use "${typed}"`} variant="secondary" onPress={() => onSelect(typed)} />}
       </View>
 
       {loading ? (
@@ -83,7 +104,11 @@ export function ModelPicker({ config, selected, onSelect }: Props) {
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <Text style={[styles.message, { color: colors.textSecondary }]}>
-              {models?.length ? 'No models match.' : 'This provider returned no models.'}
+              {models?.length
+                ? 'No models match.'
+                : onPhone
+                  ? 'No models on this phone yet. Download a recommended one in Settings → Models on this phone, or import a .gguf file you downloaded.'
+                  : 'This provider returned no models.'}
             </Text>
           }
           renderItem={({ item, index }) => (

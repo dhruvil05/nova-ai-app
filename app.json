@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nova",
     "slug": "newnova",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "newnova",
@@ -53,7 +53,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "-keep class com.rnllama.** { *; }"
           }
         }
       ],
@@ -63,7 +64,8 @@
       "expo-sharing",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "llama.rn"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -2,9 +2,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { create } from 'zustand';
 
 import { MAX_ROUNDS, runAgent, type AgentStep } from '@/ai/agent';
-import { isAbortError, type ProviderConfig } from '@/ai/llm';
+import { isAbortError, LlmError, type ProviderConfig, type ChatMessage } from '@/ai/llm';
 import { toChatHistory } from '@/ai/history';
-import { systemPrompt } from '@/ai/prompt';
+import { systemPrompt, timeNote } from '@/ai/prompt';
 import { updateSummary } from '@/ai/summary';
 import { suggestTitle } from '@/ai/title';
 import { loadAiPrivacy } from '@/ai/privacy';
@@ -22,11 +22,13 @@ import {
 } from '@/db/conversationsRepo';
 import { listMemories } from '@/db/memoriesRepo';
 import { getSetting } from '@/db/settingsRepo';
+import { deviceModelPath } from '@/services/deviceModels';
+import { warmUpDeviceModel } from '@/ai/deviceEngine';
 import { confirm } from '@/lib/confirm';
 import type { ImageAttachment } from '@/services/attachments';
 
 import { useLockStore } from './lockStore';
-import { activeProviderConfig } from './providerStore';
+import { activeProviderConfig, useProviderStore } from './providerStore';
 
 // Streaming text is flushed to the UI at most this often, so long replies stay smooth.
 const FLUSH_MS = 50;
@@ -60,6 +62,8 @@ interface ChatState {
   /** Replaces the last user message with new text, and its reply with a new one. */
   editLast: (db: SQLiteDatabase, text: string) => Promise<void>;
   stop: () => void;
+  /** With a model on the phone active, loads it and reads the prompt before the user sends anything. */
+  warmUp: (db: SQLiteDatabase, model: string, conversationId: number | null) => void;
   /** Forgets the open conversation if it was deleted. */
   forget: (conversationId: number | 'all') => void;
 }
@@ -104,11 +108,55 @@ async function nameConversation(db: SQLiteDatabase, conversationId: number, prov
   }
 }
 
+/**
+ * The system prompt and tools for a reply. Locked or in private mode, nothing
+ * personal is included. For a model on the phone the time is left out
+ * (see withTimeNote), so the prompt stays the same and its reading is reused.
+ */
+async function buildPrompt(
+  db: SQLiteDatabase,
+  conversationId: number | null,
+  { voice = false, restricted = false, voiceTrusted = false, onDevice = false }: { voice?: boolean; restricted?: boolean; voiceTrusted?: boolean; onDevice?: boolean }
+) {
+  const privacy = await loadAiPrivacy(db);
+  // Private mode sends nothing personal, like the locked mode but without asking to unlock.
+  const tools = withoutAreas(restricted ? LOCKED_TOOLS : privacy.privateMode ? PRIVATE_TOOLS : TOOLS, privacy.off);
+  const withTime = !onDevice;
+  if (restricted || privacy.privateMode) {
+    return { privacy, tools, system: systemPrompt({ voice, restricted, privateMode: privacy.privateMode, off: privacy.off, withTime }) };
+  }
+  const [memories, aboutUser, replyStyle, summary] = await Promise.all([
+    listMemories(db),
+    getSetting(db, 'about_user'),
+    getSetting(db, 'reply_style'),
+    conversationId === null ? null : getConversationSummary(db, conversationId).then((c) => c.summary),
+  ]);
+  return {
+    privacy,
+    tools,
+    system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice, voiceTrusted, off: privacy.off, withTime }),
+  };
+}
+
+/** Adds the current time to the newest user message, for models on the phone (only in what is sent, not saved). */
+export function withTimeNote(history: ChatMessage[]) {
+  const i = history.findLastIndex((m) => m.role === 'user');
+  const last = history[i];
+  if (last?.role === 'user') history[i] = { ...last, content: `${last.content}\n\n(${timeNote()})` };
+}
+
+/** The model on the phone, if the user wants it used when the internet is unreachable. */
+export async function offlineFallback(db: SQLiteDatabase, failed: ProviderConfig): Promise<ProviderConfig | null> {
+  if (failed.kind === 'device' || (await getSetting(db, 'offline_fallback')) !== '1') return null;
+  const phone = useProviderStore.getState().providers.find((p) => p.kind === 'device' && p.model);
+  return phone ? { kind: 'device', baseUrl: '', apiKey: '', model: phone.model } : null;
+}
+
 let controller: AbortController | null = null;
 
 export const useChatStore = create<ChatState>((set, get) => {
-  async function reply(db: SQLiteDatabase, conversationId: number, voice = false) {
-    const provider = await activeProviderConfig();
+  async function reply(db: SQLiteDatabase, conversationId: number, voice = false, override?: ProviderConfig) {
+    const provider = override ?? (await activeProviderConfig());
     if (!provider) {
       set({ streaming: null, error: 'Add an AI provider in Settings to start chatting.' });
       return;
@@ -149,26 +197,18 @@ export const useChatStore = create<ChatState>((set, get) => {
     const firstExchange = get().messages.filter((m) => m.role === 'user').length === 1;
     /** The owner unlocked the phone partway: answer again with full access. */
     let answerAgain = false;
+    /** No internet: the model on the phone to answer with instead, if the user wants that. */
+    let fallback: ProviderConfig | null = null;
 
     try {
-      const privacy = await loadAiPrivacy(db);
-      // Private mode sends nothing personal, like the locked mode but without asking to unlock.
-      const tools = withoutAreas(restricted ? LOCKED_TOOLS : privacy.privateMode ? PRIVATE_TOOLS : TOOLS, privacy.off);
-      const system = restricted || privacy.privateMode
-        ? systemPrompt({ voice, restricted, privateMode: privacy.privateMode, off: privacy.off })
-        : await (async () => {
-            const [memories, aboutUser, replyStyle, { summary }] = await Promise.all([
-              listMemories(db),
-              getSetting(db, 'about_user'),
-              getSetting(db, 'reply_style'),
-              getConversationSummary(db, conversationId),
-            ]);
-            return systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice, voiceTrusted, off: privacy.off });
-          })();
+      const onDevice = provider.kind === 'device';
+      const { privacy, tools, system } = await buildPrompt(db, conversationId, { voice, restricted, voiceTrusted, onDevice });
+      const history = await toChatHistory(get().messages);
+      if (onDevice) withTimeNote(history);
       const { finished, unlocked } = await runAgent({
         provider,
         system,
-        history: await toChatHistory(get().messages),
+        history,
         context: {
           db,
           conversationId,
@@ -193,7 +233,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         if (!finished && isOpen()) {
           set({ error: `Nova stopped after ${MAX_ROUNDS} rounds of tool use to avoid a loop. Ask again to carry on.` });
         }
-        if (finished && firstExchange) void nameConversation(db, conversationId, provider);
+        // A phone model would make the next message wait for the title, so the first message stays the title.
+        if (finished && firstExchange && provider.kind !== 'device') void nameConversation(db, conversationId, provider);
         // Older messages that no longer fit go into the chat's summary, in the background.
         if (finished) void updateSummary(db, conversationId, provider);
       }
@@ -204,13 +245,16 @@ export const useChatStore = create<ChatState>((set, get) => {
           await save({ role: 'assistant', text: draft.text, model: provider.model, reasoning: draft.reasoning || undefined });
         }
       } else if (isOpen()) {
-        set({ error: error instanceof Error ? error.message : String(error) });
+        // No internet: answered by the model on the phone after the cleanup below, if the user wants that.
+        if (error instanceof LlmError && error.unreachable) fallback = await offlineFallback(db, provider);
+        if (!fallback) set({ error: error instanceof Error ? error.message : String(error) });
       }
     } finally {
       if (flushTimer) clearTimeout(flushTimer);
       if (controller?.signal === signal) controller = null;
       if (isOpen()) set({ streaming: null });
     }
+    if (fallback && isOpen()) return reply(db, conversationId, voice, fallback);
     // The steps taken while locked are replaced by a full answer.
     if (answerAgain && isOpen()) await get().regenerate(db, { voice });
   }
@@ -299,6 +343,19 @@ export const useChatStore = create<ChatState>((set, get) => {
       // Editing changes the text; the message's photos stay attached.
       const images = messages[lastUser].images;
       if (trimmed || images?.length) await redo(db, lastUser, { text: trimmed, images });
+    },
+
+    warmUp: (db, model, conversationId) => {
+      if (get().streaming) return;
+      void (async () => {
+        const lock = useLockStore.getState();
+        const { system, tools } = await buildPrompt(db, conversationId, {
+          restricted: lock.restricted(),
+          voiceTrusted: lock.voiceTrusted(),
+          onDevice: true,
+        });
+        warmUpDeviceModel(await deviceModelPath(model), system, tools);
+      })().catch(() => {});
     },
 
     stop: () => {

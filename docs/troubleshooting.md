@@ -16,6 +16,7 @@
 - [A file's text can't be read](#a-files-text-cant-be-read)
 - [Nova won't open after updating](#nova-wont-open-after-updating)
 - [A backup won't restore](#a-backup-wont-restore)
+- [A phone model is slow or won't load](#a-phone-model-is-slow-or-wont-load)
 - [Known limitations](#known-limitations)
 
 ## EAS build fails at "Install dependencies"
@@ -118,6 +119,14 @@ An error ending in "This model may not accept photos" means the chosen model can
 - **"Wrong password, or this isn't a Nova backup"**: the password must be exactly the one used when the backup was made. There's no way to recover a forgotten one.
 - **"Made by a newer Nova"**: update Nova on this phone first.
 - After restoring, files and photos from the old phone show but don't open: backups hold their text, not the files. Import them again.
+
+## A phone model is slow or won't load
+
+- **Slow first reply**: the model is loading. Later replies in the same chat start faster. After 5 idle minutes, or after leaving Nova, it loads again.
+- **Won't load or Nova closes**: the phone may be short of memory. Close other apps, or use Qwen3 1.7B instead of 4B.
+- **Download stopped**: Android may have closed Nova; the download starts again from the beginning. Keep Nova open until it finishes.
+- **Not enough space**: Nova keeps at least 500 MB free. Delete files or another model first.
+- **Photos**: phone models can't see photos yet; switch to an online model for them.
 
 ## Known limitations
 

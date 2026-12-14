@@ -24,7 +24,7 @@ function headers(apiKey: string): Record<string, string> {
 }
 
 /** Without tools, tool calls and results are left out: services reject them when no tools are defined. */
-function toWire(messages: ChatMessage[], withTools: boolean) {
+export function toWire(messages: ChatMessage[], withTools: boolean) {
   const wire: Record<string, unknown>[] = [];
   for (const message of messages) {
     if (message.role === 'user') {

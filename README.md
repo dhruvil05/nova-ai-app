@@ -9,6 +9,7 @@ You talk to one assistant, and it does the work for you: it saves and finds your
 ## Key features
 
 - **AI chat** with any service: OpenAI, Anthropic, Gemini, OpenRouter, Groq, DeepSeek, Ollama, LM Studio or any OpenAI-compatible URL.
+- **Offline AI**: download a model such as Qwen3 to the phone and chat with no internet; nothing leaves the phone. Nova can switch to it by itself when you go offline.
 - **Actions through tools**: notes, files, music, chat search, memory and reminders, with a card for every action and a confirmation before anything is deleted.
 - **Notes** with autosave and full-text search.
 - **Private notes** the AI can never see, locked behind fingerprint, face or screen lock.
@@ -23,7 +24,7 @@ You talk to one assistant, and it does the work for you: it saves and finds your
 
 ## Technology
 
-Expo SDK 58 (React Native 0.88, React 19) · TypeScript · Expo Router · SQLite (`expo-sqlite` with SQLCipher encryption and FTS5 search) · Zustand · ML Kit text recognition · Jest · EAS Build
+Expo SDK 58 (React Native 0.88, React 19) · TypeScript · Expo Router · SQLite (`expo-sqlite` with SQLCipher encryption and FTS5 search) · Zustand · ML Kit text recognition · llama.rn (llama.cpp) · Jest · EAS Build
 
 ## Screenshots
 

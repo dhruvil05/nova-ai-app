@@ -1,7 +1,7 @@
 // Shared types for the provider layer. Import from '@/ai/llm' outside src/ai.
 
-/** The wire format a provider speaks. Most services, including custom base URLs, are OpenAI-compatible. */
-export type ProviderKind = 'openai' | 'anthropic';
+/** The wire format a provider speaks. Most services, including custom base URLs, are OpenAI-compatible; "device" runs a model file on the phone. */
+export type ProviderKind = 'openai' | 'anthropic' | 'device';
 
 export interface ProviderConfig {
   kind: ProviderKind;
@@ -82,7 +82,9 @@ export interface ModelInfo {
 export class LlmError extends Error {
   constructor(
     message: string,
-    readonly status?: number
+    readonly status?: number,
+    /** The service could not be reached at all: no internet, or a wrong address. */
+    readonly unreachable = false
   ) {
     super(message);
     this.name = 'LlmError';

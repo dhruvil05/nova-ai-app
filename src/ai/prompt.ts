@@ -29,6 +29,7 @@ export function systemPrompt({
   privateMode = false,
   off = [],
   now = new Date(),
+  withTime = true,
 }: {
   memories?: Memory[];
   instructions?: CustomInstructions;
@@ -43,16 +44,12 @@ export function systemPrompt({
   /** Areas the user kept from the AI. */
   off?: Area[];
   now?: Date;
+  /**
+   * False for models on the phone: a prompt that changes every minute makes them
+   * read it and the tool list again, so the time goes in the newest message instead (timeNote).
+   */
+  withTime?: boolean;
 } = {}) {
-  // Reminders are scheduled in the phone's own time, so the prompt uses it too.
-  const date = now.toLocaleString('en-IN', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
   return [
     "You are Nova, a personal assistant inside the user's own app.",
     '- Be concise and helpful. Use Markdown for lists, code and emphasis when it helps.',
@@ -87,10 +84,23 @@ export function systemPrompt({
     ...(off.length && !restricted && !privateMode
       ? [`- The user has kept these from you: ${off.map((a) => AREAS[a]).join(', ')}. If asked about them, say so; they can change it in Settings → AI privacy.`]
       : []),
-    `- It is now ${date} (${localDateTime(now.getTime())}). The user's timezone is ${deviceTimeZone()}.`,
+    ...(withTime ? [`- ${timeNote(now)}`] : []),
     // Locked, nothing about the user is sent: not even what they asked Nova to remember.
     ...(restricted || privateMode ? [] : personalContext(off.includes('memories') ? [] : memories, instructions, summary, off.includes('memories'))),
   ].join('\n');
+}
+
+/** The current time, as the model is told it. Reminders are scheduled in the phone's own time, so it uses that too. */
+export function timeNote(now = new Date()) {
+  const date = now.toLocaleString('en-IN', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `It is now ${date} (${localDateTime(now.getTime())}). The user's timezone is ${deviceTimeZone()}.`;
 }
 
 /** What Nova knows about the user and this chat, sent only while the phone is unlocked. */

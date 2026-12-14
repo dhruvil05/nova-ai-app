@@ -51,6 +51,7 @@ export default function RootLayout() {
                 <Stack.Screen name="settings" options={{ title: 'Settings' }} />
                 <Stack.Screen name="provider/[id]" options={{ title: 'Provider' }} />
                 <Stack.Screen name="models" options={{ title: 'Choose model' }} />
+                <Stack.Screen name="phone-models" options={{ title: 'Models on this phone' }} />
                 <Stack.Screen name="instructions" options={{ title: 'Custom instructions' }} />
                 <Stack.Screen name="note/[id]" options={{ title: '' }} />
                 <Stack.Screen name="music/collection" options={{ title: '' }} />

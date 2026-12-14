@@ -33,6 +33,7 @@ What you can do with Nova today. Nova has two tabs: **AI** (the assistant) and *
 - **Continue**: a reply that hit the length limit says so and offers to continue.
 - **Reasoning models** show their thinking folded above the answer.
 - **Switch provider or model** by tapping the model name in the chat header. Recent picks are one tap away.
+- **Offline AI** (Android, Settings → Models on this phone): download **Qwen3 1.7B** (1.1 GB, phones with 6 GB of RAM or more) or **Qwen3 4B** (2.5 GB, 8 GB of RAM or more), or import your own `.gguf` file, then tap **Use**. The model runs on the phone: no internet is needed and nothing is sent anywhere. Tools, voice and chats work as usual; photos don't yet. Keep Nova open while a model downloads (**Pause** and **Resume** are there); if Android closes Nova, the download starts again. The first reply after opening a chat takes longest while the model loads; Nova frees it after 5 idle minutes or when you leave the app. **Use the phone model when offline** sends your message to the phone model whenever your online service can't be reached. Replies are slower and simpler than large online models.
 - **Past chats** (the clock icon) get a short title written by the model after the first answer. Search them by title or message text.
 - **Retry** appears when a request fails.
 - **Long chats**: Nova sees the last 20 messages in full and keeps a short summary of older ones, so it still knows what was said earlier.

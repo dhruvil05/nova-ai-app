@@ -36,6 +36,18 @@ Everything here ships in v0.6.0 with the AI leak protection above. Expo patch up
 | 5. Widgets | Android home-screen widget: Talk to Nova and New note | Done (needs a new build) |
 | Redesign | New look for every screen: violet gradient accent, raised cards, large tab titles, search pills, empty states and chat starters; same features | Done |
 
+## Offline AI (v0.7.0)
+
+A model that runs on the phone itself, through [llama.rn](https://github.com/mybigday/llama.rn) (llama.cpp): it works without internet and nothing leaves the phone. It appears as the **On this phone** provider, so tools, voice and chats work as with online models. Ships in v0.7.0.
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| 1. Engine and provider | llama.rn, the "On this phone" provider, import a `.gguf` model file, streaming, tool calls and Stop; the model is freed after 5 idle minutes or when Nova goes to the background | Done (needs a new build) |
+| 2. Models screen | Settings → Models on this phone: download Qwen3 1.7B or Qwen3 4B from Hugging Face with progress, pause and resume, free-space and RAM checks; use, import or delete models | Done (needs the step 1 build; a download restarts if Android closes Nova) |
+| 3. Speed | The prompt stays the same between messages (the time goes in the newest message), so llama.cpp reuses its reading of the prompt and tools; the model loads and reads them when you open a chat; no AI titles for phone chats; optional "use the phone model when offline" | Done (needs the step 1 build) |
+
+Photos are not supported by phone models yet (they need a second vision model file). The GPU isn't used: llama.cpp's Android GPU backend (OpenCL, Adreno only) supports only Q4_0 and Q6_K files, not the Q4_K_M models offered here.
+
 ## Coming next
 
-- **Later**: offline AI, iOS.
+- **Later**: iOS.

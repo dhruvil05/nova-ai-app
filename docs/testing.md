@@ -64,4 +64,10 @@ These need a phone with a current development build:
   - The home-screen widget: **Talk to Nova** opens Nova listening, **New note** opens an empty note.
   - Locked phone after the wake word: the locked screen, Unlock with fingerprint, and Voice ID setup, Test my voice and a recognised request.
 
+- **v0.7.0 offline AI on the phone**:
+  - Download Qwen3 1.7B with Pause and Resume, then **Use** it; a reply, a tool call ("make a note called Milk") and Stop work.
+  - A second message starts faster than the first.
+  - With an online provider active, **Use the phone model when offline** on and airplane mode on, a message gets a reply from the phone model.
+  - A release (preview or production) APK chats with the phone model too.
+
 The [web preview](development.md#web-preview) covers most screens and the chat flow. Its differences from the phone are listed in [architecture.md](architecture.md#platform-differences).
