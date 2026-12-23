@@ -1,11 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AREAS, DEFAULT_PRIVACY, loadAiPrivacy, saveAiPrivacy, type AiPrivacy, type Area } from '@/ai/privacy';
-import { Row, Section, Toggle } from '@/components/ui';
-import { Spacing, useColors } from '@/theme';
+import { Text } from '@/components/Text';
+import { Hero, Row, Section, Toggle } from '@/components/ui';
+import { PageWidth, Spacing, Type, useColors } from '@/theme';
 
 export default function AiPrivacyScreen() {
   const db = useSQLiteContext();
@@ -29,16 +30,16 @@ export default function AiPrivacyScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-      <Section
-        title="Private mode"
-        footer="Nova's AI gets nothing about you: no memories, custom instructions, notes, files, past chats or reminders. Music, new notes, reminders and general questions still work.">
-        <Row
-          first
-          icon="hide"
-          title="Private mode"
-          right={<Toggle value={privacy.privateMode} onValueChange={(on) => change({ privateMode: on })} accessibilityLabel="Private mode" />}
-        />
-      </Section>
+      <Hero style={styles.hero}>
+        <View style={styles.heroRow}>
+          <Text style={[Type.title, styles.heroTitle, { color: colors.onPrimary }]}>Private mode</Text>
+          <Toggle onHero value={privacy.privateMode} onValueChange={(on) => change({ privateMode: on })} accessibilityLabel="Private mode" />
+        </View>
+        <Text style={[styles.heroText, { color: colors.onPrimaryMuted }]}>
+          Nova&apos;s AI gets nothing about you: no memories, custom instructions, notes, files, past chats or reminders. Music, new notes, reminders
+          and general questions still work.
+        </Text>
+      </Hero>
 
       <Section title="What Nova's AI can use" footer="Turned off, the AI can't see or change that part of Nova, and says so if you ask.">
         {(Object.keys(AREAS) as Area[]).map((area, i) => (
@@ -85,5 +86,9 @@ export default function AiPrivacyScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, gap: Spacing.xl },
+  content: { ...PageWidth, padding: Spacing.lg, paddingBottom: Spacing.xxl, gap: Spacing.xl },
+  hero: { gap: Spacing.sm },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  heroTitle: { flex: 1 },
+  heroText: { fontSize: 15, lineHeight: 21 },
 });

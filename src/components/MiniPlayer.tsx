@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { next, previous, togglePlay, usePlayer } from '@/services/player';
-import { GradientFill, Radius, Spacing, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
+import { Text } from './Text';
 import { trackSubtitle } from './TrackRow';
 
 /** The song playing now, with a progress line and play controls; tap it for the full player. Hidden when nothing is queued. */
@@ -23,9 +24,9 @@ export function MiniPlayer() {
   const progress = duration > 0 ? Math.min(1, position / duration) : 0;
 
   return (
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.shadowStrong }]}>
+    <View style={[styles.bar, { backgroundColor: colors.surface, boxShadow: colors.shadowStrong }]}>
       <View style={[styles.track, { backgroundColor: colors.surfaceStrong }]}>
-        <View style={[styles.progress, GradientFill, { width: `${progress * 100}%` }]} />
+        <View style={[styles.progress, { backgroundColor: colors.accent, width: `${progress * 100}%` }]} />
       </View>
       <View style={styles.row}>
         {/* Tapping the song opens the full player. */}
@@ -34,8 +35,8 @@ export function MiniPlayer() {
           accessibilityRole="button"
           accessibilityLabel={`Open player: ${track.title}`}
           style={styles.open}>
-          <View style={[styles.art, GradientFill]}>
-            <Icon name="music" size={18} color={colors.onAccent} />
+          <View style={[styles.art, { backgroundColor: colors.lime }]}>
+            <Icon name="music" size={20} color={colors.ink} />
           </View>
           <View style={styles.text}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
@@ -69,15 +70,16 @@ function Control({ icon, label, onPress, large }: { icon: IconName; label: strin
 }
 
 const styles = StyleSheet.create({
-  bar: { marginHorizontal: Spacing.md, marginBottom: Spacing.md, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  // The page around it decides where it floats.
+  bar: { ...PageWidth, borderRadius: Radius.lg, overflow: 'hidden' },
   track: { height: 3 },
   progress: { height: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.sm },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  art: { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  art: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 1 },
   title: { fontSize: 15, fontWeight: '600' },
-  subtitle: { fontSize: 12 },
-  control: { width: 40, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  subtitle: { fontSize: 13 },
+  control: { width: 44, height: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   error: { fontSize: 13, lineHeight: 18, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
 });

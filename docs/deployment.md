@@ -34,6 +34,19 @@ npx eas-cli@latest credentials
 
 If the repository is public, anyone can download the attached APK.
 
+## Over-the-air updates
+
+From v0.8.0, a change to TypeScript or images alone can reach installed apps without a new APK:
+
+```bash
+npx eas-cli@latest update --channel production --environment production --message "What changed"
+```
+
+- Each build profile listens to the channel of the same name (`eas.json`): use `--channel preview` for preview APKs.
+- An update reaches only builds with the same `version` in `app.json`. **Raise `version` whenever native code changes** (a new native package, a plugin setting, `modules/`), and make a new build; otherwise an update could need code the installed app doesn't have.
+- Nova checks when it opens and uses the update from the next start. Settings → Reminders and updates → Check for updates does it right away.
+- `npx eas-cli@latest update:rollback` undoes a bad update.
+
 ## When a new build is needed
 
 JavaScript-only changes reach a development build through `npx expo start`. These need a new build:

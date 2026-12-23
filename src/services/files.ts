@@ -52,20 +52,27 @@ export async function importFiles(db: SQLiteDatabase): Promise<FileSummary[]> {
     copyToCacheDirectory: true,
   });
   if (result.canceled) return [];
+  return addFiles(db, result.assets.map((asset) => ({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? null, size: asset.size })));
+}
 
+/** Moves files another part of Nova received (picked or shared, in the cache) into Files and starts reading their text. */
+export async function addFiles(
+  db: SQLiteDatabase,
+  sources: { uri: string; name: string; mimeType: string | null; size?: number }[]
+): Promise<FileSummary[]> {
   const { File } = await import('expo-file-system');
   const folder = await filesFolder();
   const added: FileSummary[] = [];
-  for (const [i, asset] of result.assets.entries()) {
+  for (const [i, asset] of sources.entries()) {
     const file = new File(folder, `${Date.now()}-${i}-${safeName(asset.name)}`);
     const picked = new File(asset.uri);
     await picked.copy(file);
     try {
       picked.delete();
     } catch {
-      // The picker's cache copy is cleaned up by the system anyway.
+      // The cache copy is cleaned up by the system anyway.
     }
-    added.push(await addFile(db, { name: asset.name, uri: file.uri, mimeType: asset.mimeType ?? null, size: file.size ?? asset.size ?? null }));
+    added.push(await addFile(db, { name: asset.name, uri: file.uri, mimeType: asset.mimeType, size: file.size ?? asset.size ?? null }));
   }
   changed();
   void readPendingFiles(db);

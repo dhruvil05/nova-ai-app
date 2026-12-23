@@ -7,7 +7,7 @@ import { clearAiLog, listAiLog, type AiLogEntry } from '@/ai/privacy';
 import { Row, Section } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { formatDate } from '@/lib/format';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 export default function AiLogScreen() {
   const db = useSQLiteContext();
@@ -52,5 +52,5 @@ export default function AiLogScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, gap: Spacing.xl },
+  content: { ...PageWidth, padding: Spacing.lg, gap: Spacing.xl },
 });

@@ -43,10 +43,21 @@ A model that runs on the phone itself, through [llama.rn](https://github.com/myb
 | Step | Scope | Status |
 | --- | --- | --- |
 | 1. Engine and provider | llama.rn, the "On this phone" provider, import a `.gguf` model file, streaming, tool calls and Stop; the model is freed after 5 idle minutes or when Nova goes to the background | Done (needs a new build) |
-| 2. Models screen | Settings → Models on this phone: download Qwen3 1.7B or Qwen3 4B from Hugging Face with progress, pause and resume, free-space and RAM checks; use, import or delete models | Done (needs the step 1 build; a download restarts if Android closes Nova) |
+| 2. Models screen | Settings → Providers → Models on this phone: download Qwen3 1.7B or Qwen3 4B from Hugging Face with progress, pause and resume, free-space and RAM checks; use, import or delete models | Done (needs the step 1 build; a download restarts if Android closes Nova) |
 | 3. Speed | The prompt stays the same between messages (the time goes in the newest message), so llama.cpp reuses its reading of the prompt and tools; the model loads and reads them when you open a chat; no AI titles for phone chats; optional "use the phone model when offline" | Done (needs the step 1 build) |
 
 Photos are not supported by phone models yet (they need a second vision model file). The GPU isn't used: llama.cpp's Android GPU backend (OpenCL, Adreno only) supports only Q4_0 and Q6_K files, not the Q4_K_M models offered here.
+
+## Everyday improvements (v0.8.0)
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| Repeating reminders | Daily, weekly (on chosen days), monthly and yearly reminders by asking Nova; backups now include reminders | Done |
+| Automatic backups | A password-protected backup every day or week to a folder you choose, made when Nova is opened; the last 5 are kept | Done |
+| Share to Nova | Text, links, photos, PDF and Word files from any app's share sheet, into a chat, a note or Files | Done (needs a new build) |
+| Web search | A `web_search` tool through Tavily with your own key; only the search words are sent | Done |
+| Over-the-air updates | `expo-updates` with a channel per build profile; Settings → Reminders and updates → Check for updates | Done (needs a new build) |
+| Redesign ("Pine") | New look for every screen: Figtree font, flat rounded cards, deep green with a lime accent, floating tab bar, notes as a grid. Settings is one short page of tiles, with its own pages for providers, about you, voice, and reminders and updates; wake word is a setup list. New app icon, splash screen and widget colours to match. Same features | Done (icon, splash and widget need a new build) |
 
 ## Coming next
 

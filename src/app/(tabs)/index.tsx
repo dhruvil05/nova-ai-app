@@ -1,19 +1,21 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Composer } from '@/components/Composer';
 import { Icon, type IconName } from '@/components/Icon';
 import { MessageBubble, type MessageBubbleProps } from '@/components/MessageBubble';
+import { Text } from '@/components/Text';
 import { VoiceBar } from '@/components/VoiceBar';
 import { Button, EmptyState, IconButton } from '@/components/ui';
 import { toolResultsAfter, type Message } from '@/db/conversationsRepo';
+import { useKeyboardShown, useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { awaitsReply, useChatStore } from '@/store/chatStore';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
 import { useVoiceStore } from '@/store/voiceStore';
-import { GradientFill, Radius, Spacing, Type, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, Type, useColors } from '@/theme';
 
 type Item = { key: string; bubble: MessageBubbleProps };
 
@@ -34,7 +36,7 @@ export default function ChatScreen() {
   const colors = useColors();
   const provider = useActiveProvider();
   const providersLoaded = useProviderStore((s) => s.loaded);
-  const { messages, streaming, error, send, retry, regenerate, editLast, stop, open, warmUp, conversationId } = useChatStore();
+  const { messages, streaming, error, send, retry, regenerate, editLast, stop, open, warmUp, conversationId, draft } = useChatStore();
 
   // A model on the phone reads the prompt and tools while the user is still typing.
   const phoneModel = provider?.kind === 'device' ? provider.model : null;
@@ -44,6 +46,9 @@ export default function ChatScreen() {
     }, [phoneModel, conversationId, warmUp, db])
   );
   const busy = streaming !== null;
+  // The message box sits above the floating tab bar, which leaves while the keyboard is up.
+  const tabBarSpace = useTabBarSpace();
+  const bottomSpace = useKeyboardShown() ? 0 : tabBarSpace;
   const voiceActive = useVoiceStore((s) => s.active);
   const voiceError = useVoiceStore((s) => s.error);
   const readingId = useVoiceStore((s) => s.readingId);
@@ -110,31 +115,19 @@ export default function ChatScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <IconButton icon="history" label="Past chats" onPress={() => router.push('/conversations')} />
+        <IconButton icon="history" label="Past chats" variant="tonal" onPress={() => router.push('/conversations')} />
         <Pressable
-          style={styles.titleWrap}
+          style={({ pressed }) => [styles.titleWrap, pressed && { opacity: 0.6 }]}
           onPress={() => router.push(provider ? '/models' : '/settings')}
           accessibilityRole="button"
-          accessibilityLabel="Choose provider and model">
-          <Text style={[styles.title, { color: colors.text }]}>Nova</Text>
-          {provider && (
-            <View style={[styles.modelChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <View style={[styles.modelDot, { backgroundColor: colors.success }]} />
-              <Text style={[styles.modelText, { color: colors.textSecondary }]} numberOfLines={1}>
-                {provider.name} · {provider.model || 'Choose a model'}
-              </Text>
-              <Icon name="chevronDown" size={12} color={colors.textSecondary} />
-            </View>
-          )}
+          accessibilityLabel={provider ? `Change model. Using ${provider.model || 'no model yet'} from ${provider.name}` : 'Choose provider and model'}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            {provider ? provider.model.replace(/\.gguf$/i, '') || 'Choose a model' : 'Nova'}
+          </Text>
+          {provider && <Icon name="chevronDown" size={18} color={colors.textSecondary} />}
         </Pressable>
-        <View style={styles.headerRight}>
-          {/* A spoken conversation; the mic in the message box types by voice instead. */}
-          {!voiceActive && !needsSetup && (
-            <IconButton icon="voice" label="Talk to Nova" onPress={() => useVoiceStore.getState().start(db)} />
-          )}
-          <IconButton icon="newChat" label="New chat" onPress={() => open(db, null)} />
-          <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
-        </View>
+        <IconButton icon="newChat" label="New chat" variant="tonal" onPress={() => open(db, null)} />
+        <IconButton icon="settings" label="Settings" variant="tonal" onPress={() => router.push('/settings')} />
       </View>
 
       <KeyboardAvoidingView
@@ -150,12 +143,11 @@ export default function ChatScreen() {
             </EmptyState>
           </View>
         ) : items.length === 0 ? (
-          <View style={styles.welcome}>
-            <View style={[styles.orb, { ...GradientFill }]}>
-              <Icon name="sparkles" size={30} color="#ffffff" />
-            </View>
-            <Text style={[Type.title, styles.greeting, { color: colors.text }]}>How can I help?</Text>
-            <Text style={[Type.subhead, styles.greetingSub, { color: colors.textSecondary }]}>
+          <ScrollView contentContainerStyle={styles.welcome} keyboardShouldPersistTaps="handled">
+            <Text style={[Type.largeTitle, styles.greeting, { color: colors.text }]} accessibilityRole="header">
+              How can I help?
+            </Text>
+            <Text style={[Type.body, styles.greetingSub, { color: colors.textSecondary }]}>
               Ask anything, or let Nova handle your notes, music, files and reminders.
             </Text>
             <View style={styles.starters}>
@@ -167,18 +159,18 @@ export default function ChatScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.starter,
-                    { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow },
+                    { backgroundColor: pressed ? colors.surfaceStrong : colors.surface },
                   ]}>
                   <View style={[styles.starterIcon, { backgroundColor: colors.accentSoft }]}>
-                    <Icon name={starter.icon} size={18} color={colors.accent} />
+                    <Icon name={starter.icon} size={21} color={colors.accent} />
                   </View>
-                  <Text style={[styles.starterText, { color: colors.text }]} numberOfLines={2}>
+                  <Text style={[styles.starterText, { color: colors.text }]} numberOfLines={3}>
                     {starter.title}
                   </Text>
                 </Pressable>
               ))}
             </View>
-          </View>
+          </ScrollView>
         ) : (
           <FlatList
             inverted
@@ -208,13 +200,15 @@ export default function ChatScreen() {
             <Text style={[styles.voiceErrorText, { color: colors.danger }]}>{voiceError}</Text>
           </Pressable>
         )}
+        <View style={{ paddingBottom: bottomSpace }}>
         {voiceActive ? (
           <VoiceBar />
         ) : (
           <Composer
-            // A new key starts the composer over, with the edited message's text or empty.
-            key={editTarget ? `edit-${editTarget.id}` : 'new'}
-            initialText={editTarget?.text}
+            // A new key starts the composer over, with the edited message's text, something shared, or empty.
+            key={editTarget ? `edit-${editTarget.id}` : draft ? `draft-${draft.id}` : 'new'}
+            initialText={editTarget ? editTarget.text : draft?.text}
+            initialImages={editTarget ? undefined : draft?.images}
             editing={!!editTarget}
             onCancelEdit={() => setEditing(null)}
             busy={busy}
@@ -228,8 +222,11 @@ export default function ChatScreen() {
               }
             }}
             onStop={stop}
+            // A spoken conversation; the mic beside it types by voice instead.
+            onTalk={needsSetup ? undefined : () => useVoiceStore.getState().start(db)}
           />
         )}
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -240,24 +237,19 @@ const styles = StyleSheet.create({
   voiceErrorText: { fontSize: 14, lineHeight: 20 },
   screen: { flex: 1 },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
-  headerRight: { flexDirection: 'row' },
-  titleWrap: { flex: 1, alignItems: 'center', gap: 4 },
-  title: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-  modelChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 3 },
-  modelDot: { width: 6, height: 6, borderRadius: 3 },
-  modelText: { fontSize: 12, fontWeight: '500', flexShrink: 1 },
-  list: { padding: Spacing.lg, gap: Spacing.lg },
+  header: { ...PageWidth, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: Spacing.sm },
+  titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44 },
+  title: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  list: { ...PageWidth, padding: Spacing.lg, gap: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg },
-  welcome: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg, gap: Spacing.sm },
-  orb: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm, boxShadow: '0px 10px 28px rgba(113, 88, 245, 0.45)' },
-  greeting: { textAlign: 'center' },
-  greetingSub: { textAlign: 'center', maxWidth: 300, marginBottom: Spacing.lg },
-  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, width: '100%', maxWidth: 480 },
-  starter: { flexBasis: '47%', flexGrow: 1, borderRadius: Radius.lg, padding: Spacing.md, gap: Spacing.sm, minHeight: 96 },
-  starterIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  starterText: { fontSize: 14, fontWeight: '600', lineHeight: 19 },
-  error: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.md, marginBottom: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md },
+  welcome: { ...PageWidth, flexGrow: 1, justifyContent: 'center', padding: Spacing.lg, gap: Spacing.sm },
+  greeting: { paddingHorizontal: Spacing.xs },
+  greetingSub: { paddingHorizontal: Spacing.xs, marginBottom: Spacing.lg },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
+  starter: { flexBasis: '47%', flexGrow: 1, borderRadius: Radius.lg, padding: Spacing.lg, gap: 14 },
+  starterIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  starterText: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
+  error: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.lg, marginBottom: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md },
   errorText: { flex: 1, fontSize: 14, lineHeight: 19 },
-  retry: { fontSize: 14, fontWeight: '700' },
+  retry: { fontSize: 15, fontWeight: '700' },
 });

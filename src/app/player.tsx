@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { SeekBar } from '@/components/SeekBar';
+import { Text } from '@/components/Text';
 import { trackSubtitle, TrackRow } from '@/components/TrackRow';
+import { IconButton } from '@/components/ui';
 import { next, playAt, previous, seekTo, setRepeat, setShuffle, togglePlay, usePlayer, type RepeatMode } from '@/services/player';
-import { GradientFill, Radius, Spacing, Type, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, Type, useColors } from '@/theme';
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
 const REPEAT_LABEL: Record<RepeatMode, string> = { off: 'Repeat is off', all: 'Repeating the queue', one: 'Repeating this song' };
@@ -33,9 +35,7 @@ export default function PlayerScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={styles.topBar}>
-        <Pressable onPress={close} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close player" style={styles.topButton}>
-          <Icon name="chevronDown" size={26} color={colors.text} />
-        </Pressable>
+        <IconButton icon="chevronDown" label="Close player" variant="tonal" onPress={close} />
         <Text style={[styles.topTitle, { color: colors.textSecondary }]}>Now playing</Text>
         <View style={styles.topButton} />
       </View>
@@ -50,8 +50,8 @@ export default function PlayerScreen() {
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             <View style={styles.header}>
-              <View style={[styles.art, GradientFill]}>
-                <Icon name="music" size={110} color="rgba(255, 255, 255, 0.92)" />
+              <View style={[styles.art, { backgroundColor: colors.primary }]}>
+                <Icon name="music" size={110} color={colors.lime} />
               </View>
               <View style={styles.titles}>
                 <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
@@ -74,8 +74,8 @@ export default function PlayerScreen() {
                   onPress={togglePlay}
                   accessibilityRole="button"
                   accessibilityLabel={playing ? 'Pause' : 'Play'}
-                  style={({ pressed }) => [styles.play, GradientFill, pressed && { transform: [{ scale: 0.94 }] }]}>
-                  <Icon name={playing ? 'pause' : 'play'} size={36} color={colors.onAccent} />
+                  style={({ pressed }) => [styles.play, { backgroundColor: colors.lime }, pressed && { opacity: 0.8 }]}>
+                  <Icon name={playing ? 'pause' : 'play'} size={36} color={colors.ink} />
                 </Pressable>
                 <Control icon="skipNext" label="Next song" onPress={next} />
                 <Toggle
@@ -85,10 +85,10 @@ export default function PlayerScreen() {
                   onPress={() => setRepeat(NEXT_REPEAT[repeat])}
                 />
               </View>
-              {upcoming.length > 0 && <Text style={[Type.caption, styles.section, { color: colors.textSecondary }]}>Up next</Text>}
+              {upcoming.length > 0 && <Text style={[Type.label, styles.section, { color: colors.textSecondary }]}>Up next</Text>}
             </View>
           }
-          renderItem={({ item, index: i }) => <TrackRow track={item} onPress={() => playAt(index + 1 + i)} />}
+          renderItem={({ item, index: i }) => <TrackRow track={item} first={i === 0} last={i === upcoming.length - 1} onPress={() => playAt(index + 1 + i)} />}
         />
       )}
     </SafeAreaView>
@@ -128,21 +128,22 @@ function Toggle({ icon, label, on, onPress }: { icon: IconName; label: string; o
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
   topButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontSize: 14, fontWeight: '600' },
+  topTitle: { fontSize: 15, fontWeight: '600' },
   nothing: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   nothingText: { fontSize: 15 },
-  list: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.xl },
-  header: { gap: Spacing.lg, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
-  art: { alignSelf: 'center', width: '82%', maxWidth: 340, aspectRatio: 1, borderRadius: Radius.xl, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.md, boxShadow: '0px 18px 40px rgba(91, 76, 240, 0.4)' },
+  list: { ...PageWidth, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl },
+  header: { gap: Spacing.lg, paddingBottom: 10 },
+  art: { alignSelf: 'center', width: '74%', maxWidth: 320, aspectRatio: 1, borderRadius: Radius.xl, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.md },
   titles: { gap: Spacing.xs },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  subtitle: { fontSize: 15 },
+  title: { fontSize: 24, fontWeight: '700', letterSpacing: -0.4 },
+  subtitle: { fontSize: 16 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  play: { width: 76, height: 76, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 24px rgba(113, 88, 245, 0.45)' },
+  play: { width: 76, height: 76, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   control: { width: 56, height: 56, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  toggle: { width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  dot: { width: 4, height: 4, borderRadius: 2 },
-  section: { marginTop: Spacing.md },
+  toggle: { width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  // Out of the layout, so the icon stays in the middle of the circle.
+  dot: { position: 'absolute', bottom: 5, width: 4, height: 4, borderRadius: 2 },
+  section: { marginTop: Spacing.sm, marginLeft: Spacing.xs },
 });

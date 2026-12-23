@@ -1,21 +1,23 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Note } from '@/db/notesRepo';
 import { formatDate } from '@/lib/format';
 import { Radius, Spacing, useColors } from '@/theme';
 
-import { Badge } from './ui';
+import { Icon } from './Icon';
+import { Text } from './Text';
 
 /** The title to show: the note's own, or else its first line. */
 export function noteTitle(note: Pick<Note, 'title' | 'body'>) {
   return note.title.trim() || note.body.trim().split('\n')[0] || 'Untitled';
 }
 
-/** A note in the list: title, the start of the text, date, and badges for private and AI-written notes. */
+/** A note in the grid: title, the start of the text and the date. Notes Nova wrote are tinted; private ones have a lock. */
 export const NoteCard = memo(function NoteCard({ note, onPress }: { note: Note; onPress: () => void }) {
   const colors = useColors();
   const title = noteTitle(note);
+  const byNova = note.createdBy === 'ai';
   // Without a title the first line is already the heading, so the preview starts after it.
   const preview = (note.title.trim() ? note.body : note.body.trim().split('\n').slice(1).join('\n')).replace(/\s+/g, ' ').trim();
 
@@ -26,30 +28,33 @@ export const NoteCard = memo(function NoteCard({ note, onPress }: { note: Note; 
       accessibilityLabel={`${title}${note.isPrivate ? ', private' : ''}${note.createdBy === 'ai' ? ', written by Nova' : ''}`}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow },
-        pressed && { transform: [{ scale: 0.985 }] },
+        { backgroundColor: byNova ? colors.accentSoft : pressed ? colors.surfaceStrong : colors.surface },
+        pressed && { opacity: 0.8 },
       ]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-          {title}
-        </Text>
-        {note.isPrivate && <Badge label="Private" icon="lock" />}
-        {note.createdBy === 'ai' && <Badge label="AI" icon="sparkles" tone="accent" />}
-      </View>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+        {title}
+      </Text>
       {!!preview && (
-        <Text style={[styles.preview, { color: colors.textSecondary }]} numberOfLines={2}>
+        <Text style={[styles.preview, { color: colors.textSecondary }]} numberOfLines={5}>
           {preview}
         </Text>
       )}
-      <Text style={[styles.date, { color: colors.textTertiary }]}>{formatDate(note.updatedAt)}</Text>
+      <View style={styles.footer}>
+        {byNova && <Icon name="sparkles" size={15} color={colors.accent} />}
+        {note.isPrivate && <Icon name="lock" size={15} color={colors.accent} />}
+        <Text style={[styles.date, { color: colors.textSecondary }]} numberOfLines={1}>
+          {byNova ? `Nova, ${formatDate(note.updatedAt)}` : formatDate(note.updatedAt)}
+        </Text>
+      </View>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  card: { borderRadius: Radius.lg, padding: Spacing.lg, gap: 6 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  title: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
-  preview: { fontSize: 14, lineHeight: 20 },
-  date: { fontSize: 12, marginTop: 2 },
+  card: { flex: 1, borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm },
+  title: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.1 },
+  preview: { fontSize: 15, lineHeight: 21 },
+  // Dates line up along the bottom of a row of cards.
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto' },
+  date: { fontSize: 13, fontWeight: '500', flexShrink: 1 },
 });

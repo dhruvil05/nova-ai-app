@@ -1,22 +1,27 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { NoteCard } from '@/components/NoteCard';
-import { Button, Chip, EmptyState, IconButton, SearchField, TabHeader } from '@/components/ui';
+import { Text } from '@/components/Text';
+import { Button, EmptyState, Hero, IconButton, SearchField, Segmented, TabHeader } from '@/components/ui';
 import { countPrivateNotes, listNotes, searchNotes, type Note, type NoteFilter } from '@/db/notesRepo';
+import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { useNotesStore } from '@/store/notesStore';
 import { usePrivacyStore } from '@/store/privacyStore';
-import { Radius, Spacing, useColors } from '@/theme';
+import { Spacing, useColors } from '@/theme';
 
-const FILTERS: { filter: NoteFilter; label: string }[] = [
-  { filter: 'all', label: 'All' },
-  { filter: 'public', label: 'Public' },
-  { filter: 'private', label: 'Private' },
+const FILTERS: { value: NoteFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'public', label: 'Public' },
+  { value: 'private', label: 'Private' },
 ];
+
+/** A cell of the grid. 'space' fills the last row, so its cards keep their width. */
+type Cell = { key: string; note?: Note; locked?: boolean };
 
 /** Waits for a pause in typing before searching. */
 const SEARCH_DELAY_MS = 200;
@@ -25,6 +30,10 @@ export default function NotesScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const colors = useColors();
+  const tabBarSpace = useTabBarSpace();
+  const { width, fontScale } = useWindowDimensions();
+  // Two cards side by side on a phone, more on a tablet, one with very large text.
+  const columns = fontScale > 1.4 && width < 700 ? 1 : width >= 1000 ? 4 : width >= 700 ? 3 : 2;
   const unlocked = usePrivacyStore((s) => s.unlocked);
   const { unlock, lock } = usePrivacyStore.getState();
   const [query, setQuery] = useState('');
@@ -81,6 +90,11 @@ export default function NotesScreen() {
   const hidden = !unlocked && privateCount > 0;
   // The list reloads only when it next has focus, so a lock while it's covered must not leave private notes showing.
   const visibleNotes = unlocked ? notes : (notes?.filter((note) => !note.isPrivate) ?? null);
+  const cells: Cell[] = [
+    ...(hidden ? [{ key: 'locked', locked: true }] : []),
+    ...(visibleNotes ?? []).map((note) => ({ key: String(note.id), note })),
+  ];
+  while (cells.length % columns) cells.push({ key: `space-${cells.length}` });
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -89,32 +103,19 @@ export default function NotesScreen() {
         <IconButton icon="add" label="New note" variant="filled" onPress={() => openNote('new')} />
       </TabHeader>
       <FlatList
-        data={visibleNotes ?? []}
-        keyExtractor={(note) => String(note.id)}
-        contentContainerStyle={styles.list}
+        // The number of columns can't change on a list that's already showing.
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? styles.row : undefined}
+        data={cells}
+        keyExtractor={(cell) => cell.key}
+        contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace + Spacing.lg }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         ListHeaderComponent={
           <View style={styles.controls}>
             <SearchField label="Search notes" value={query} onChangeText={setQuery} placeholder="Search titles and notes" />
-            <View style={styles.chips}>
-              {FILTERS.map((f) => (
-                <Chip key={f.filter} label={f.label} selected={f.filter === filter} onPress={() => chooseFilter(f.filter)} />
-              ))}
-            </View>
-            {hidden && (
-              <Pressable
-                onPress={() => unlockThen()}
-                accessibilityRole="button"
-                accessibilityLabel={`Unlock ${privateCount} private ${privateCount === 1 ? 'note' : 'notes'}`}
-                style={({ pressed }) => [styles.locked, { backgroundColor: pressed ? colors.surfaceStrong : colors.accentSoft }]}>
-                <Icon name="lock" size={18} color={colors.accent} />
-                <Text style={[styles.lockedText, { color: colors.text }]}>
-                  {privateCount} private {privateCount === 1 ? 'note' : 'notes'} hidden
-                </Text>
-                <Text style={[styles.lockedAction, { color: colors.accent }]}>Unlock</Text>
-              </Pressable>
-            )}
+            <Segmented options={FILTERS} value={filter} onChange={chooseFilter} />
             {unlockError && <Text style={[styles.error, { color: colors.danger }]}>{unlockError}</Text>}
           </View>
         }
@@ -131,7 +132,21 @@ export default function NotesScreen() {
             )
           ) : undefined
         }
-        renderItem={({ item }) => <NoteCard note={item} onPress={() => openNote(item.id)} />}
+        renderItem={({ item }) =>
+          item.note ? (
+            <NoteCard note={item.note} onPress={() => openNote(item.note!.id)} />
+          ) : item.locked ? (
+            <Hero style={styles.locked}>
+              <Icon name="lock" size={24} color={colors.onPrimary} />
+              <Text style={[styles.lockedText, { color: colors.onPrimary }]}>
+                {privateCount} private {privateCount === 1 ? 'note' : 'notes'}
+              </Text>
+              <Button title="Unlock" variant="lime" small onPress={() => unlockThen()} />
+            </Hero>
+          ) : (
+            <View style={styles.space} />
+          )
+        }
       />
     </SafeAreaView>
   );
@@ -139,12 +154,13 @@ export default function NotesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: Spacing.md },
+  list: { width: '100%', maxWidth: 1100, alignSelf: 'center', paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
+  row: { gap: Spacing.md },
+  // The same padding as a card, or it would end up narrower than one.
+  space: { flex: 1, paddingHorizontal: Spacing.lg },
   controls: { gap: Spacing.md, marginBottom: Spacing.xs },
-  chips: { flexDirection: 'row', gap: Spacing.sm },
-  locked: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.md, padding: Spacing.lg },
-  lockedText: { flex: 1, fontSize: 15 },
-  lockedAction: { fontSize: 15, fontWeight: '700' },
+  locked: { flex: 1, borderRadius: 22, padding: Spacing.lg, gap: 10 },
+  lockedText: { fontSize: 16, lineHeight: 21, fontWeight: '600', marginBottom: 'auto' },
   error: { fontSize: 14, lineHeight: 20 },
-  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15, lineHeight: 21 },
+  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 16, lineHeight: 23 },
 });

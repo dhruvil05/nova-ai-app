@@ -2,14 +2,14 @@
   "expo": {
     "name": "Nova",
     "slug": "newnova",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "newnova",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.hz.nova",
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "package": "com.hz.nova",
@@ -20,7 +20,7 @@
         "android.permission.READ_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F5C46",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -36,9 +36,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#EAF0EC",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120,
+          "dark": {
+            "backgroundColor": "#0B1310",
+            "image": "./assets/images/splash-icon-dark.png"
+          }
         }
       ],
       [
@@ -61,7 +65,25 @@
       "expo-speech-recognition",
       "expo-audio",
       "expo-asset",
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "text/plain",
+              "image/*",
+              "application/pdf",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ],
+            "multipleShareMimeTypes": [
+              "image/*",
+              "application/pdf",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ]
+          }
+        }
+      ],
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
@@ -81,6 +103,12 @@
       "eas": {
         "projectId": "5259b469-0d4b-4939-a3cb-29d16e3b5ae5"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5259b469-0d4b-4939-a3cb-29d16e3b5ae5"
     }
   }
 }

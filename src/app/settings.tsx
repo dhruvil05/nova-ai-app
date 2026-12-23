@@ -1,218 +1,161 @@
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { presetById } from '@/ai/presets';
-import { Chip, IconButton, Row, Section } from '@/components/ui';
-import { deleteAllConversations } from '@/db/conversationsRepo';
-import { deleteMemory, listMemories, type Memory } from '@/db/memoriesRepo';
+import { loadAiPrivacy, type AiPrivacy } from '@/ai/privacy';
+import { Text } from '@/components/Text';
+import { Button, Hero, Row, Section, Tile } from '@/components/ui';
+import { listMemories } from '@/db/memoriesRepo';
 import { getSetting } from '@/db/settingsRepo';
-import { confirm } from '@/lib/confirm';
-import { allowExactReminders, exactRemindersAllowed } from '@/services/reminders';
-import { useChatStore } from '@/store/chatStore';
+import { formatDate } from '@/lib/format';
+import { getSearchKey } from '@/lib/secrets';
+import { loadAutoBackup } from '@/services/autoBackup';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
 import { useVoiceStore, VOICE_LANGUAGES } from '@/store/voiceStore';
 import { useWakeWordStore, WAKE_LABEL } from '@/store/wakeWordStore';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, Type, useColors } from '@/theme';
 
-const SPEEDS = [
-  { rate: 0.8, label: 'Slower' },
-  { rate: 1, label: 'Normal' },
-  { rate: 1.25, label: 'Faster' },
-];
+const ON_ANDROID = process.env.EXPO_OS === 'android';
 
+function privacyState(privacy: AiPrivacy) {
+  if (privacy.privateMode) return 'Private mode on';
+  if (privacy.off.length) return `${privacy.off.length} kept from the AI`;
+  return privacy.hideNumbers ? 'Numbers hidden' : 'Everything allowed';
+}
+
+/** What Nova is set to do, at a glance. Every option is one page further in. */
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const colors = useColors();
-  const providers = useProviderStore((s) => s.providers);
-  const activeId = useProviderStore((s) => s.activeId);
-  const setActive = useProviderStore((s) => s.setActive);
   const active = useActiveProvider();
-  const voiceLanguage = useVoiceStore((s) => s.language);
-  const voiceRate = useVoiceStore((s) => s.rate);
-  const voiceChosen = useVoiceStore((s) => !!s.voiceId);
+  const phoneModel = useProviderStore((s) => s.providers.some((p) => p.kind === 'device' && p.model));
+  const language = useVoiceStore((s) => s.language);
   const wakeEnabled = useWakeWordStore((s) => s.enabled);
   const wakePhrase = useWakeWordStore((s) => s.custom?.phrase ?? WAKE_LABEL);
-  const [memories, setMemories] = useState<Memory[]>([]);
-  // The start of the custom instructions, as a preview; empty when none are set.
-  const [instructions, setInstructions] = useState('');
-  // null until known, or when this build has no reminders.
-  const [exactReminders, setExactReminders] = useState<boolean | null>(null);
+  const [aboutYou, setAboutYou] = useState<{ memories: number; instructions: boolean } | null>(null);
+  const [searchKey, setSearchKey] = useState(false);
+  const [privacy, setPrivacy] = useState<AiPrivacy | null>(null);
+  const [fallback, setFallback] = useState(false);
+  // undefined until known, null when automatic backups are off.
+  const [lastBackup, setLastBackup] = useState<string | null | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
-      listMemories(db).then(setMemories);
-      Promise.all([getSetting(db, 'about_user'), getSetting(db, 'reply_style')]).then((texts) =>
-        setInstructions(texts.filter(Boolean).join(' · ').replace(/\s+/g, ' '))
+      Promise.all([listMemories(db), getSetting(db, 'about_user'), getSetting(db, 'reply_style')]).then(([memories, about, style]) =>
+        setAboutYou({ memories: memories.length, instructions: !!(about || style) })
       );
-      exactRemindersAllowed().then(setExactReminders, () => setExactReminders(null));
+      getSearchKey().then((key) => setSearchKey(!!key), () => {});
+      loadAiPrivacy(db).then(setPrivacy);
+      getSetting(db, 'offline_fallback').then((v) => setFallback(v === '1'));
+      if (ON_ANDROID) {
+        loadAutoBackup(db).then(
+          (backup) => setLastBackup(!backup ? null : backup.error ? 'Needs attention' : backup.last ? `On, ${formatDate(backup.last)}` : 'On'),
+          () => setLastBackup(null)
+        );
+      }
     }, [db])
   );
 
-  const clearHistory = async () => {
-    if (!(await confirm('Clear conversation history?', 'Every chat will be deleted from this phone.', 'Clear'))) return;
-    await deleteAllConversations(db);
-    useChatStore.getState().forget('all');
-  };
-
-  const removeMemory = async (memory: Memory) => {
-    if (!(await confirm('Forget this?', `Nova will forget: “${memory.text}”`, 'Forget'))) return;
-    await deleteMemory(db, memory.id);
-    setMemories((list) => list.filter((m) => m.id !== memory.id));
-  };
-
-  const allowExact = async () => {
-    setExactReminders(await allowExactReminders().catch(() => null));
-  };
+  const onPhone = active?.kind === 'device';
+  const where = onPhone
+    ? 'On this phone, works without internet'
+    : `${active?.name}${fallback && phoneModel ? ', with an offline model as backup' : ''}`;
+  const webSearch = searchKey && !privacy?.off.includes('web');
+  const memories = aboutYou?.memories ?? 0;
 
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic">
-      <Section
-        title="AI provider"
-        footer="Tap a provider to chat with it. API keys stay in this phone's secure storage and are only sent to the provider they belong to.">
-        {providers.map((p, i) => (
-          <Row
-            key={p.id}
-            first={i === 0}
-            icon="sparkles"
-            title={p.name}
-            subtitle={`${presetById(p.presetId).label} · ${p.model || 'No model chosen'}`}
-            selected={p.id === activeId}
-            onPress={() => setActive(db, p.id)}
-            right={
-              <Pressable
-                onPress={() => router.push({ pathname: '/provider/[id]', params: { id: String(p.id) } })}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${p.name}`}>
-                <Text style={[styles.edit, { color: colors.accent, backgroundColor: colors.accentSoft }]}>Edit</Text>
-              </Pressable>
-            }
-          />
-        ))}
-        <Row
-          first={providers.length === 0}
-          icon="add"
-          title="Add provider"
-          onPress={() => router.push({ pathname: '/provider/[id]', params: { id: 'new' } })}
-        />
-      </Section>
-
-      <Section title="Offline AI" footer="Run a model on the phone itself: works without internet and nothing is sent anywhere.">
-        <Row first icon="download" title="Models on this phone" chevron onPress={() => router.push('/phone-models')} />
-      </Section>
-
-      {active && (
-        <Section title="Model" footer={`Used for every new message sent through ${active.name}.`}>
-          <Row first icon="thinking" title="Model" value={active.model || 'Choose'} chevron onPress={() => router.push('/models')} />
-        </Section>
+      {active ? (
+        <Hero>
+          <View style={styles.heroText}>
+            <Text style={[styles.small, { color: colors.onPrimaryMuted }]}>Nova is using</Text>
+            <Text style={[Type.title, { color: colors.onPrimary }]} numberOfLines={2}>
+              {active.model.replace(/\.gguf$/i, '') || 'No model chosen'}
+            </Text>
+            <Text style={[styles.small, { color: colors.onPrimaryMuted }]}>{where}</Text>
+          </View>
+          <View style={styles.heroButtons}>
+            <Button title={active.model ? 'Change model' : 'Choose model'} variant="lime" small onPress={() => router.push('/models')} />
+            <Button title="Providers" variant="onHero" small onPress={() => router.push('/providers')} />
+          </View>
+        </Hero>
+      ) : (
+        <Hero>
+          <View style={styles.heroText}>
+            <Text style={[Type.title, { color: colors.onPrimary }]}>Connect an AI service</Text>
+            <Text style={[styles.small, { color: colors.onPrimaryMuted }]}>
+              Use your own key for OpenAI, Anthropic, Gemini and others, or run a model on this phone.
+            </Text>
+          </View>
+          <View style={styles.heroButtons}>
+            <Button
+              title="Add provider"
+              variant="lime"
+              small
+              onPress={() => router.push({ pathname: '/provider/[id]', params: { id: 'new' } })}
+            />
+            <Button title="On this phone" variant="onHero" small onPress={() => router.push('/phone-models')} />
+          </View>
+        </Hero>
       )}
 
-      <Section title="Personalisation" footer="Tell Nova about yourself and how you like replies. It reads this with every message.">
+      <View style={styles.tiles}>
+        <Tile
+          icon="person"
+          title="About you"
+          state={memories ? `${memories} ${memories === 1 ? 'memory' : 'memories'}` : aboutYou?.instructions ? 'Instructions set' : 'Not set'}
+          onPress={() => router.push('/about-you')}
+        />
+        <Tile icon="web" title="Web search" state={webSearch ? 'On' : 'Off'} on={webSearch} onPress={() => router.push('/web-search')} />
+        <Tile
+          icon="voice"
+          title="Voice"
+          state={VOICE_LANGUAGES.find((l) => l.code === language)?.label ?? language}
+          onPress={() => router.push('/voice')}
+        />
+        {ON_ANDROID && (
+          <Tile
+            icon="mic"
+            title="Wake word"
+            state={wakeEnabled ? `On, “${wakePhrase}”` : 'Off'}
+            on={wakeEnabled}
+            onPress={() => router.push('/wake-word')}
+          />
+        )}
+        <Tile
+          icon="shield"
+          title="AI privacy"
+          state={privacy ? privacyState(privacy) : ''}
+          on={!!privacy && (privacy.privateMode || privacy.hideNumbers || privacy.off.length > 0)}
+          onPress={() => router.push('/ai-privacy')}
+        />
+        <Tile icon="backup" title="Backup" state={lastBackup ?? 'Not automatic'} on={!!lastBackup} onPress={() => router.push('/backup')} />
+      </View>
+
+      <Section>
         <Row
           first
-          icon="edit"
-          title="Custom instructions"
-          subtitle={instructions || 'Not set'}
+          icon="reminder"
+          title="Reminders and updates"
+          value={`v${Constants.expoConfig?.version ?? ''}`}
           chevron
-          onPress={() => router.push('/instructions')}
+          onPress={() => router.push('/reminders-updates')}
         />
-      </Section>
-
-      <Section title="Privacy" footer="What Nova's AI can see, private mode, hidden numbers and a log of everything sent.">
-        <Row first icon="lock" title="AI privacy" chevron onPress={() => router.push('/ai-privacy')} />
-      </Section>
-
-      <Section
-        title="Memory"
-        footer="Facts Nova saved when you asked it to remember something. They are sent with every message, so Nova knows them in any chat.">
-        {memories.length === 0 ? (
-          <Row first icon="memory" title="Nothing remembered yet" subtitle='Try "Remember that I prefer short replies".' />
-        ) : (
-          memories.map((memory, i) => (
-            <Row
-              key={memory.id}
-              first={i === 0}
-              icon="memory"
-              title={memory.text}
-              right={
-                <IconButton
-                  icon="delete"
-                  label={`Forget ${memory.text}`}
-                  color={colors.textSecondary}
-                  onPress={() => removeMemory(memory)}
-                />
-              }
-            />
-          ))
-        )}
-      </Section>
-
-      <Section
-        title="Voice"
-        footer="The language Nova listens for when you talk to it or type by voice, and speaks its replies in. Nova replies in the language you use.">
-        {VOICE_LANGUAGES.map((language, i) => (
-          <Row
-            key={language.code}
-            first={i === 0}
-            title={language.label}
-            selected={language.code === voiceLanguage}
-            onPress={() => useVoiceStore.getState().setLanguage(db, language.code)}
-          />
-        ))}
-      </Section>
-
-      <Section title="Spoken replies" footer="How Nova sounds when it talks to you or reads a reply aloud.">
-        <Row first icon="voice" title="Voice" value={voiceChosen ? 'Chosen' : 'Phone default'} chevron onPress={() => router.push('/voices')} />
-        <Row icon="refresh" title="Speed" />
-        <View style={styles.speeds}>
-          {SPEEDS.map((speed) => (
-            <Chip
-              key={speed.rate}
-              label={speed.label}
-              selected={Math.abs(speed.rate - voiceRate) < 0.01}
-              onPress={() => useVoiceStore.getState().setRate(db, speed.rate)}
-            />
-          ))}
-        </View>
-      </Section>
-
-      {process.env.EXPO_OS === 'android' && (
-        <Section title="Lock screen" footer={`Talk to Nova with the screen off by saying "${wakePhrase}".`}>
-          <Row first icon="voice" title="Wake word" value={wakeEnabled ? 'On' : 'Off'} chevron onPress={() => router.push('/wake-word')} />
-        </Section>
-      )}
-
-      {process.env.EXPO_OS === 'android' && (
-        <Section
-          title="Reminders"
-          footer="Lets reminders arrive at the exact minute. Without it, Android may deliver them a few minutes late to save battery.">
-          <Row
-            first
-            icon="reminder"
-            title="Exact reminder times"
-            value={exactReminders === null ? 'Unavailable' : exactReminders ? 'On' : 'Off'}
-            chevron={exactReminders === false}
-            onPress={exactReminders === false ? allowExact : undefined}
-          />
-        </Section>
-      )}
-
-      <Section title="Data">
-        <Row first icon="download" title="Back up and restore" chevron onPress={() => router.push('/backup')} />
-        <Row icon="delete" title="Clear conversation history" destructive onPress={clearHistory} />
       </Section>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, gap: Spacing.xl },
-  edit: { fontSize: 14, fontWeight: '700', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, overflow: 'hidden' },
-  speeds: { flexDirection: 'row', gap: Spacing.sm, paddingLeft: 62, paddingRight: Spacing.lg, paddingBottom: Spacing.md, marginTop: -Spacing.xs },
+  content: { ...PageWidth, padding: Spacing.lg, paddingBottom: Spacing.xxl, gap: Spacing.md },
+  heroText: { gap: 2 },
+  small: { fontSize: 15, lineHeight: 21 },
+  heroButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
 });

@@ -1,22 +1,24 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FileRow } from '@/components/FileRow';
-import { Button, Chip, EmptyState, IconButton, SearchField, TabHeader } from '@/components/ui';
-import { listFiles, type FileAuthor, type FileSummary } from '@/db/filesRepo';
+import { Text } from '@/components/Text';
+import { Button, EmptyState, IconButton, SearchField, Segmented, TabHeader } from '@/components/ui';
+import { countFiles, listFiles, type FileAuthor, type FileSummary } from '@/db/filesRepo';
+import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { importFiles } from '@/services/files';
 import { useFilesStore } from '@/store/filesStore';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 type Filter = 'all' | FileAuthor;
 
-const FILTERS: { filter: Filter; label: string }[] = [
-  { filter: 'all', label: 'All' },
-  { filter: 'user', label: 'Imported' },
-  { filter: 'ai', label: 'From Nova' },
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'user', label: 'Imported' },
+  { value: 'ai', label: 'From Nova' },
 ];
 
 /** Waits for a pause in typing before searching. */
@@ -26,6 +28,7 @@ export default function FilesScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const colors = useColors();
+  const tabBarSpace = useTabBarSpace();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [files, setFiles] = useState<FileSummary[] | null>(null);
@@ -42,11 +45,11 @@ export default function FilesScreen() {
         timer = setTimeout(async () => {
           const [list, all] = await Promise.all([
             listFiles(db, { query, createdBy: filter === 'all' ? undefined : filter }),
-            listFiles(db, { limit: 1 }),
+            countFiles(db),
           ]);
           if (cancelled) return;
           setFiles(list);
-          setTotal(all.length);
+          setTotal(all);
         }, delay);
       };
       load(query.trim() ? SEARCH_DELAY_MS : 0);
@@ -79,12 +82,12 @@ export default function FilesScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: colors.background }]}>
       <TabHeader title="Files" subtitle={total ? `${total} ${total === 1 ? 'document' : 'documents'}` : undefined}>
-        <IconButton icon="download" label="Import files" variant="tonal" onPress={importNew} />
+        <IconButton icon="add" label="Import files" variant="filled" onPress={importNew} />
       </TabHeader>
       <FlatList
         data={empty ? [] : (files ?? [])}
         keyExtractor={(file) => String(file.id)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace + Spacing.lg }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         ListHeaderComponent={
@@ -92,11 +95,7 @@ export default function FilesScreen() {
             {files !== null && !empty && (
               <>
                 <SearchField label="Search files" value={query} onChangeText={setQuery} placeholder="Search names or words inside" />
-                <View style={styles.chips}>
-                  {FILTERS.map((f) => (
-                    <Chip key={f.filter} label={f.label} selected={f.filter === filter} onPress={() => setFilter(f.filter)} />
-                  ))}
-                </View>
+                <Segmented options={FILTERS} value={filter} onChange={setFilter} />
               </>
             )}
             {importing && <Text style={[styles.status, { color: colors.textSecondary }]}>Importing…</Text>}
@@ -127,9 +126,8 @@ export default function FilesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: Spacing.md },
+  list: { ...PageWidth, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: 10 },
   controls: { gap: Spacing.md, marginBottom: Spacing.xs },
-  chips: { flexDirection: 'row', gap: Spacing.sm },
   status: { fontSize: 14, lineHeight: 20 },
-  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15 },
+  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 16 },
 });

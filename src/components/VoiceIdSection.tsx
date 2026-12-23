@@ -1,12 +1,13 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { confirm } from '@/lib/confirm';
 import { useVoiceStore } from '@/store/voiceStore';
 import { STRICTNESS, useVoiceIdStore } from '@/store/voiceIdStore';
-import { GradientFill, Spacing, useColors } from '@/theme';
+import { Spacing, useColors } from '@/theme';
 
-import { Button, Chip, Row, Section } from './ui';
+import { Text } from './Text';
+import { Button, Row, Section, Segmented } from './ui';
 
 /** Read aloud while Nova learns the voice. Any speech works; this just gives something to say. */
 const PASSAGE =
@@ -63,8 +64,8 @@ export function VoiceIdSection({ hasKey }: { hasKey: boolean }) {
               Somewhere quiet, read this aloud at your normal pace. Keep talking about anything until it reaches 100%.
             </Text>
             <Text style={[styles.passage, { color: colors.text }]}>“{PASSAGE}”</Text>
-            <View style={[styles.track, { backgroundColor: colors.surfaceStrong }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }}>
-              <View style={[styles.fill, { ...GradientFill, width: `${Math.min(100, progress)}%` }]} />
+            <View style={[styles.track, { backgroundColor: colors.accentSoft }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }}>
+              <View style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.min(100, progress)}%` }]} />
             </View>
             <Text style={[styles.text, { color: colors.textSecondary }]}>Learning your voice… {Math.round(progress)}%</Text>
             <Button title="Stop" variant="secondary" onPress={store.stopEnrollment} />
@@ -74,7 +75,7 @@ export function VoiceIdSection({ hasKey }: { hasKey: boolean }) {
             first
             icon="voice"
             title="Set up Voice ID"
-            subtitle={hasKey ? 'About 20 seconds of speaking' : 'Add your Picovoice AccessKey below first'}
+            subtitle={hasKey ? 'About 20 seconds of speaking' : 'Add your Picovoice AccessKey above first'}
             chevron={hasKey}
             onPress={hasKey ? () => void store.startEnrollment() : undefined}
           />
@@ -96,15 +97,12 @@ export function VoiceIdSection({ hasKey }: { hasKey: boolean }) {
 
       {hasProfile && !enrolling && (
         <Section title="Voice ID strictness" footer={STRICTNESS.find((s) => Math.abs(s.value - threshold) < 0.01)?.hint}>
-          <View style={styles.chips}>
-            {STRICTNESS.map((level) => (
-              <Chip
-                key={level.value}
-                label={level.label}
-                selected={Math.abs(level.value - threshold) < 0.01}
-                onPress={() => void store.setThreshold(db, level.value)}
-              />
-            ))}
+          <View style={styles.box}>
+            <Segmented<number>
+              options={STRICTNESS}
+              value={STRICTNESS.find((level) => Math.abs(level.value - threshold) < 0.01)?.value ?? null}
+              onChange={(value) => void store.setThreshold(db, value)}
+            />
           </View>
         </Section>
       )}
@@ -113,10 +111,9 @@ export function VoiceIdSection({ hasKey }: { hasKey: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  box: { padding: Spacing.md, gap: Spacing.md },
+  box: { padding: Spacing.lg, gap: Spacing.md },
   text: { fontSize: 15, lineHeight: 21 },
   passage: { fontSize: 17, lineHeight: 25 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: '100%' },
-  chips: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.md },
 });

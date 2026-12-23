@@ -44,17 +44,25 @@ export async function pickImages(limit: number): Promise<ImageAttachment[]> {
     quality: 1,
   });
   if (result.canceled) return [];
+  return addImages(result.assets.slice(0, limit).map((asset) => asset.uri));
+}
 
+/** Shrinks photos and copies them into the app's folder, ready to attach to a message. */
+export async function addImages(uris: string[]): Promise<ImageAttachment[]> {
+  if (!nativeCodeAvailable()) {
+    throw new Error('Attaching photos needs a newer build of Nova than the one installed on this phone.');
+  }
   const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
   const { File } = await import('expo-file-system');
   const folder = await attachmentsFolder();
   const images: ImageAttachment[] = [];
-  for (const [i, asset] of result.assets.slice(0, limit).entries()) {
-    let context = ImageManipulator.manipulate(asset.uri);
-    if (Math.max(asset.width, asset.height) > MAX_SIDE) {
-      context = context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+  for (const [i, uri] of uris.entries()) {
+    let rendered = await ImageManipulator.manipulate(uri).renderAsync();
+    if (Math.max(rendered.width, rendered.height) > MAX_SIDE) {
+      const size = rendered.width >= rendered.height ? { width: MAX_SIDE } : { height: MAX_SIDE };
+      rendered = await ImageManipulator.manipulate(rendered).resize(size).renderAsync();
     }
-    const saved = await (await context.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY });
+    const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY });
     const file = new File(folder, `${Date.now()}-${i}.jpg`);
     new File(saved.uri).moveSync(file);
     images.push({ uri: file.uri, mimeType: 'image/jpeg', width: saved.width, height: saved.height });

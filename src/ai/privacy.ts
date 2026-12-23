@@ -4,7 +4,7 @@ import { getSetting, setSetting } from '@/db/settingsRepo';
 
 import type { ChatMessage, ChatRequest } from './types';
 
-/** Parts of Nova the user can keep away from the AI. */
+/** Parts of Nova, and web search, that the user can keep away from the AI. */
 export const AREAS = {
   notes: 'Notes',
   files: 'Files',
@@ -12,6 +12,7 @@ export const AREAS = {
   memories: 'Memories',
   reminders: 'Reminders',
   music: 'Music',
+  web: 'Web search',
 } as const;
 export type Area = keyof typeof AREAS;
 
@@ -73,6 +74,12 @@ export function describeRequest(request: ChatRequest) {
 
 const MAX_LOG = 500;
 
+/** Adds a request to the "Sent to AI" log. */
+export async function logRequest(db: SQLiteDatabase, { host, model, chars, detail }: Omit<AiLogEntry, 'id' | 'sentAt'>) {
+  await db.runAsync('INSERT INTO ai_log (sent_at, host, model, chars, detail) VALUES (?, ?, ?, ?, ?)', Date.now(), host, model, chars, detail);
+  await db.runAsync('DELETE FROM ai_log WHERE id <= (SELECT MAX(id) FROM ai_log) - ?', MAX_LOG);
+}
+
 /**
  * Runs on every request before it leaves the phone (see setRequestGuard in
  * llm.ts): masks numbers if the user wants that, and logs what was sent.
@@ -88,15 +95,7 @@ export function requestGuard(db: SQLiteDatabase) {
         }
       : request;
     const chars = sent.system.length + sent.messages.reduce((n, m) => n + m.content.length, 0);
-    await db.runAsync(
-      'INSERT INTO ai_log (sent_at, host, model, chars, detail) VALUES (?, ?, ?, ?, ?)',
-      Date.now(),
-      hostOf(request.provider.baseUrl),
-      request.provider.model,
-      chars,
-      describeRequest(sent)
-    );
-    await db.runAsync('DELETE FROM ai_log WHERE id <= (SELECT MAX(id) FROM ai_log) - ?', MAX_LOG);
+    await logRequest(db, { host: hostOf(request.provider.baseUrl), model: request.provider.model, chars, detail: describeRequest(sent) });
     return sent;
   };
 }

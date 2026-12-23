@@ -1,17 +1,18 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useHover } from '@/hooks/useHover';
 import { MAX_IMAGES, pickImages, type ImageAttachment } from '@/services/attachments';
 import { startDictation, type Dictation } from '@/services/dictation';
 import { useVoiceStore } from '@/store/voiceStore';
-import { GradientFill, noWebOutline, Radius, Spacing, useColors } from '@/theme';
+import { noWebOutline, PageWidth, Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
+import { Text, TextInput } from './Text';
 
 const LINE_HEIGHT = 22;
-const PADDING_Y = 9;
+const PADDING_Y = 11;
 const MIN_HEIGHT = LINE_HEIGHT + PADDING_Y * 2;
 const MAX_HEIGHT = LINE_HEIGHT * 6 + PADDING_Y * 2;
 
@@ -20,19 +21,23 @@ interface Props {
   disabled?: boolean;
   onSend: (text: string, images: ImageAttachment[]) => void;
   onStop: () => void;
+  /** Starts a spoken conversation. Left out when that isn't possible. */
+  onTalk?: () => void;
   /** Text to start with, such as a message being edited. Read once, so give the Composer a new key to change it. */
   initialText?: string;
+  /** Photos to start with, such as ones shared from another app. */
+  initialImages?: ImageAttachment[];
   /** Shows that sending will replace the user's last message, with a way to cancel. */
   editing?: boolean;
   onCancelEdit?: () => void;
 }
 
-export function Composer({ busy, disabled, onSend, onStop, initialText = '', editing, onCancelEdit }: Props) {
+export function Composer({ busy, disabled, onSend, onStop, onTalk, initialText = '', initialImages = [], editing, onCancelEdit }: Props) {
   const colors = useColors();
   const [text, setText] = useState(initialText);
   const [height, setHeight] = useState(MIN_HEIGHT);
   const [focused, setFocused] = useState(false);
-  const [images, setImages] = useState<ImageAttachment[]>([]);
+  const [images, setImages] = useState<ImageAttachment[]>(initialImages);
   // A problem to show above the box, such as a missing permission.
   const [notice, setNotice] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
@@ -98,10 +103,11 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
     }
   };
 
-  // The round button: stop the reply, stop listening, send, or start voice typing.
-  const mode = busy ? 'stop' : listening ? 'listening' : canSend || editing || disabled ? 'send' : 'mic';
+  // The round button: stop the reply, send, or, with nothing typed, talk to Nova.
+  const mode = busy ? 'stop' : canSend || listening || editing || !onTalk ? 'send' : 'talk';
+  const showMic = listening || (!busy && !editing && !disabled);
 
-  const borderColor = focused ? colors.accent : hovered && !disabled ? colors.borderStrong : colors.border;
+  const borderColor = focused ? colors.accent : hovered && !disabled ? colors.borderStrong : colors.surface;
 
   return (
     <View style={[styles.bar, { backgroundColor: colors.background }]}>
@@ -136,19 +142,17 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
         {...hoverProps}
         style={[
           styles.field,
-          { backgroundColor: colors.surface, borderColor, boxShadow: colors.shadowStrong },
-          focused && { borderColor: colors.accent },
+          { backgroundColor: colors.surface, borderColor },
           disabled && styles.disabled,
         ]}>
         {!editing && (
           <Pressable
             onPress={attach}
             disabled={!canAttach}
-            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={images.length ? `Attach more photos (${images.length} of ${MAX_IMAGES})` : 'Attach photos'}
-            style={({ pressed }) => [styles.attach, { opacity: !canAttach ? 0.4 : pressed ? 0.6 : 1 }]}>
-            <Icon name="image" size={22} color={colors.textSecondary} />
+            style={({ pressed }) => [styles.side, { opacity: !canAttach ? 0.4 : pressed ? 0.6 : 1 }]}>
+            <Icon name="image" size={23} color={colors.textSecondary} />
           </Pressable>
         )}
         <TextInput
@@ -176,90 +180,83 @@ export function Composer({ busy, disabled, onSend, onStop, initialText = '', edi
           style={[styles.input, noWebOutline, { color: colors.text, height }]}
           accessibilityLabel="Message"
         />
-        <RoundButton
-          mode={mode}
-          active={mode !== 'send' || canSend}
-          onPress={{ stop: onStop, listening: () => (dictation.current ? dictation.current.stop() : endDictation()), send, mic: listen }[mode]}
-        />
+        {showMic && (
+          <Pressable
+            onPress={listening ? () => (dictation.current ? dictation.current.stop() : endDictation()) : listen}
+            accessibilityRole="button"
+            accessibilityLabel={listening ? 'Stop voice typing' : 'Type by voice'}
+            style={({ pressed }) => [styles.side, listening && { backgroundColor: colors.lime }, pressed && { opacity: 0.6 }]}>
+            <Icon name="mic" size={23} color={listening ? colors.ink : colors.textSecondary} />
+          </Pressable>
+        )}
+        <RoundButton mode={mode} active={mode !== 'send' || canSend} onPress={{ stop: onStop, send, talk: () => onTalk?.() }[mode]} />
       </View>
     </View>
   );
 }
 
-type Mode = 'stop' | 'listening' | 'send' | 'mic';
+type Mode = 'stop' | 'send' | 'talk';
 
 const BUTTON: Record<Mode, { icon: IconName; label: string }> = {
   stop: { icon: 'stop', label: 'Stop reply' },
-  listening: { icon: 'mic', label: 'Stop voice typing' },
   send: { icon: 'send', label: 'Send message' },
-  mic: { icon: 'mic', label: 'Voice typing' },
+  talk: { icon: 'voice', label: 'Talk to Nova' },
 };
 
 function RoundButton({ mode, active, onPress }: { mode: Mode; active: boolean; onPress: () => void }) {
   const colors = useColors();
-  const [hovered, setHovered] = useState(false);
-  const brand = mode === 'listening' || (mode === 'send' && active);
-  const background = mode === 'stop' ? colors.text : brand ? colors.accent : colors.surfaceStrong;
-  const color = mode === 'stop' ? colors.background : brand ? colors.onAccent : colors.textSecondary;
+  const [background, color] =
+    mode === 'stop' ? [colors.text, colors.background] : active ? [colors.primary, colors.onPrimary] : [colors.surfaceStrong, colors.textTertiary];
   const { icon, label } = BUTTON[mode];
 
   return (
     <Pressable
       onPress={onPress}
       disabled={!active}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
       accessibilityLabel={label}
       accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: background, opacity: active && hovered ? 0.85 : 1 },
-        brand && { ...GradientFill, boxShadow: '0px 4px 12px rgba(113, 88, 245, 0.4)' },
-        active && pressed && { transform: [{ scale: 0.9 }] },
-      ]}>
-      <Icon name={icon} size={mode === 'stop' ? 16 : 18} color={color} />
+      style={({ pressed }) => [styles.button, { backgroundColor: background }, active && pressed && styles.pressed]}>
+      <Icon name={icon} size={mode === 'stop' ? 18 : 21} color={color} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    paddingHorizontal: Spacing.md,
+    ...PageWidth,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
   },
   field: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: Spacing.sm,
-    borderRadius: 26,
-    borderWidth: 1,
-    paddingLeft: Spacing.sm,
-    paddingRight: 6,
-    paddingVertical: 6,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    padding: 5,
   },
   disabled: { opacity: 0.6 },
-  attach: { width: 34, height: 36, marginBottom: (MIN_HEIGHT - 36) / 2, alignItems: 'center', justifyContent: 'center' },
+  side: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.96 }] },
   thumbs: { gap: Spacing.sm, paddingHorizontal: Spacing.xs, paddingTop: 6, paddingBottom: Spacing.sm },
   thumb: { width: 64, height: 64, borderRadius: Radius.md },
   removeThumb: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  notice: { fontSize: 13, lineHeight: 18, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
+  notice: { fontSize: 14, lineHeight: 20, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
   editBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingHorizontal: Spacing.sm, paddingBottom: Spacing.sm },
-  editText: { flex: 1, fontSize: 13 },
-  editCancel: { fontSize: 13, fontWeight: '700' },
+  editText: { flex: 1, fontSize: 14 },
+  editCancel: { fontSize: 14, fontWeight: '600' },
   input: {
     flex: 1,
     fontSize: 16,
     lineHeight: LINE_HEIGHT,
     paddingTop: PADDING_Y,
     paddingBottom: PADDING_Y,
-    paddingHorizontal: 0,
+    paddingHorizontal: 6,
     textAlignVertical: 'top',
   },
   button: {
-    width: 36,
-    height: 36,
-    marginBottom: (MIN_HEIGHT - 36) / 2,
+    width: 44,
+    height: 44,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

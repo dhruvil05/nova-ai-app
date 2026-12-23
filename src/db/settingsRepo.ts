@@ -27,7 +27,11 @@ export type SettingKey =
   /** JSON AiPrivacy (src/ai/privacy.ts): areas kept from the AI, hidden numbers, asking first, private mode. */
   | 'ai_privacy'
   /** '1' to answer with the model on the phone when the online provider can't be reached. */
-  | 'offline_fallback';
+  | 'offline_fallback'
+  /** JSON list of reminders, written just before a backup: they otherwise live only in Android's schedule. */
+  | 'reminders_backup'
+  /** JSON AutoBackup (src/services/autoBackup.ts); its password is in the secure store. */
+  | 'auto_backup';
 
 export async function getSetting(db: SQLiteDatabase, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>(

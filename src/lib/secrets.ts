@@ -30,3 +30,25 @@ export async function setPicovoiceKey(accessKey: string) {
   if (accessKey) await SecureStore.setItemAsync(PICOVOICE_KEY, accessKey);
   else await SecureStore.deleteItemAsync(PICOVOICE_KEY);
 }
+
+// The web search key, and the password automatic backups are locked with.
+const SEARCH_KEY = 'nova.search.apiKey';
+const BACKUP_PASSWORD = 'nova.backup.password';
+
+export async function getSearchKey(): Promise<string> {
+  return (await SecureStore.getItemAsync(SEARCH_KEY)) ?? '';
+}
+
+export async function setSearchKey(apiKey: string) {
+  if (apiKey) await SecureStore.setItemAsync(SEARCH_KEY, apiKey);
+  else await SecureStore.deleteItemAsync(SEARCH_KEY);
+}
+
+export async function getBackupPassword(): Promise<string> {
+  return (await SecureStore.getItemAsync(BACKUP_PASSWORD)) ?? '';
+}
+
+export async function setBackupPassword(password: string) {
+  if (password) await SecureStore.setItemAsync(BACKUP_PASSWORD, password);
+  else await SecureStore.deleteItemAsync(BACKUP_PASSWORD);
+}

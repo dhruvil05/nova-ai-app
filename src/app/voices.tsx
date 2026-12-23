@@ -1,11 +1,12 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { Row, Section } from '@/components/ui';
 import { speak, stopSpeaking, voicesFor, type VoiceOption } from '@/services/speech';
 import { useVoiceStore, VOICE_LANGUAGES } from '@/store/voiceStore';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 /** What a voice says when chosen, so you can hear it. */
 const SAMPLE: Record<string, string> = {
@@ -81,7 +82,7 @@ export default function VoicesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, gap: Spacing.lg },
+  content: { ...PageWidth, padding: Spacing.lg, gap: Spacing.lg },
   note: { paddingHorizontal: Spacing.xs },
-  noteText: { fontSize: 14, lineHeight: 20 },
+  noteText: { fontSize: 15, lineHeight: 21 },
 });

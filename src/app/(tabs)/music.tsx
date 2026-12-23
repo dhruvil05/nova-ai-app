@@ -1,28 +1,34 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { MiniPlayer } from '@/components/MiniPlayer';
+import { NowPlayingCard } from '@/components/NowPlayingCard';
+import { Text } from '@/components/Text';
 import { TrackRow } from '@/components/TrackRow';
-import { Button, Chip, EmptyState, IconButton, SearchField, TabHeader } from '@/components/ui';
+import { Button, EmptyState, IconButton, IconTile, SearchField, Segmented, TabHeader } from '@/components/ui';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import { countTracks, listAlbums, listArtists, listTracks, type AlbumSummary, type ArtistSummary, type Track } from '@/db/tracksRepo';
+import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { confirm } from '@/lib/confirm';
 import { findSongs } from '@/lib/musicMatch';
 import { importSongs, removeImported, scanDevice } from '@/services/musicLibrary';
 import { playTracks, stopPlayback, usePlayer } from '@/services/player';
-import { GradientFill, Radius, Spacing, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, useColors } from '@/theme';
 
 type Tab = 'songs' | 'artists' | 'albums';
 
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: 'songs', label: 'Songs' },
-  { tab: 'artists', label: 'Artists' },
-  { tab: 'albums', label: 'Albums' },
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'songs', label: 'Songs' },
+  { value: 'artists', label: 'Artists' },
+  { value: 'albums', label: 'Albums' },
 ];
+
+/** Scrolled this far, the playing-now card is out of sight and the small player takes over. */
+const PLAYING_CARD_HEIGHT = 180;
 
 /** Waits for a pause in typing before searching. */
 const SEARCH_DELAY_MS = 200;
@@ -48,6 +54,9 @@ export default function MusicScreen() {
   // Bumped after a scan or import, to reload the lists.
   const [version, setVersion] = useState(0);
   const currentUri = usePlayer((s) => s.queue[s.index]?.uri);
+  const playerError = usePlayer((s) => s.error);
+  const tabBarSpace = useTabBarSpace();
+  const [scrolled, setScrolled] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -156,19 +165,19 @@ export default function MusicScreen() {
         keyExtractor={(item) =>
           item.kind === 'track' ? `t${item.track.id}` : item.kind === 'artist' ? `a${item.artist.name}` : `b${item.album.name}`
         }
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace + (currentUri ? 88 : Spacing.lg) }]}
+        scrollEventThrottle={100}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > PLAYING_CARD_HEIGHT)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         ListHeaderComponent={
           <View style={styles.controls}>
+            <NowPlayingCard />
+            {playerError && <Text style={[styles.status, { color: colors.danger }]}>{playerError}</Text>}
             {!empty && (
               <>
                 <SearchField label="Search music" value={query} onChangeText={setQuery} placeholder="Songs, artists or albums" />
-                <View style={styles.chips}>
-                  {TABS.map((t) => (
-                    <Chip key={t.tab} label={t.label} selected={t.tab === tab} onPress={() => setTab(t.tab)} />
-                  ))}
-                </View>
+                <Segmented options={TABS} value={tab} onChange={setTab} />
               </>
             )}
             {busy && (
@@ -183,16 +192,16 @@ export default function MusicScreen() {
               <Text style={[styles.status, { color: colors.textSecondary }]}>No exact match. Closest spellings:</Text>
             )}
             {tab === 'songs' && !!tracks?.length && (
-              <View style={styles.playRow}>
-                <Text style={[styles.count, { color: colors.textSecondary }]}>
+              <View style={[styles.playRow, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.count, { color: colors.text }]}>
                   {tracks.length} {tracks.length === 1 ? 'song' : 'songs'}
                 </Text>
                 <Pressable
                   onPress={() => playTracks(tracks, { shuffle: true, startAt: Math.floor(Math.random() * tracks.length) })}
                   accessibilityRole="button"
-                  style={({ pressed }) => [styles.shuffle, GradientFill, pressed && { transform: [{ scale: 0.95 }] }]}>
-                  <Icon name="shuffle" size={18} color="#ffffff" />
-                  <Text style={[styles.shuffleText, { color: '#ffffff' }]}>Shuffle all</Text>
+                  style={({ pressed }) => [styles.shuffle, { backgroundColor: colors.accentSoft }, pressed && { opacity: 0.7 }]}>
+                  <Icon name="shuffle" size={18} color={colors.accent} />
+                  <Text style={[styles.shuffleText, { color: colors.text }]}>Shuffle all</Text>
                 </Pressable>
               </View>
             )}
@@ -217,17 +226,20 @@ export default function MusicScreen() {
             <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing matches.</Text>
           ) : undefined
         }
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           item.kind === 'track' ? (
             <TrackRow
               track={item.track}
               current={item.track.uri === currentUri}
+              last={index === items.length - 1}
               onPress={() => playTracks(tracks ?? [], { startAt: item.index })}
               onLongPress={item.track.source === 'imported' ? () => remove(item.track) : undefined}
             />
           ) : item.kind === 'artist' ? (
             <GroupRow
               icon="artist"
+              first={index === 0}
+              last={index === items.length - 1}
               title={item.artist.name ?? 'Unknown artist'}
               subtitle={`${item.artist.trackCount} ${item.artist.trackCount === 1 ? 'song' : 'songs'}`}
               onPress={() => openCollection('artist', item.artist.name)}
@@ -235,6 +247,8 @@ export default function MusicScreen() {
           ) : (
             <GroupRow
               icon="album"
+              first={index === 0}
+              last={index === items.length - 1}
               title={item.album.name ?? 'Unknown album'}
               subtitle={[item.album.artist, `${item.album.trackCount} ${item.album.trackCount === 1 ? 'song' : 'songs'}`].filter(Boolean).join(' · ')}
               onPress={() => openCollection('album', item.album.name)}
@@ -242,22 +256,43 @@ export default function MusicScreen() {
           )
         }
       />
-      <MiniPlayer />
+      {scrolled && (
+        <View style={[styles.miniPlayer, { bottom: tabBarSpace + Spacing.sm }]}>
+          <MiniPlayer />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
-function GroupRow({ icon, title, subtitle, onPress }: { icon: 'artist' | 'album'; title: string; subtitle: string; onPress: () => void }) {
+function GroupRow({
+  icon,
+  title,
+  subtitle,
+  first,
+  last,
+  onPress,
+}: {
+  icon: 'artist' | 'album';
+  title: string;
+  subtitle: string;
+  first: boolean;
+  last: boolean;
+  onPress: () => void;
+}) {
   const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}`}
-      style={({ pressed }) => [styles.group, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow }]}>
-      <View style={[styles.groupIcon, { backgroundColor: colors.accentSoft }]}>
-        <Icon name={icon} size={22} color={colors.accent} />
-      </View>
+      style={({ pressed }) => [
+        styles.group,
+        { backgroundColor: pressed ? colors.surfaceStrong : colors.surface },
+        first && styles.first,
+        last && styles.last,
+      ]}>
+      <IconTile icon={icon} size={46} />
       <View style={styles.groupText}>
         <Text style={[styles.groupTitle, { color: colors.text }]} numberOfLines={1}>
           {title}
@@ -273,19 +308,20 @@ function GroupRow({ icon, title, subtitle, onPress }: { icon: 'artist' | 'album'
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: 6 },
-  controls: { gap: Spacing.md, marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
-  chips: { flexDirection: 'row', gap: Spacing.sm },
-  status: { fontSize: 14, lineHeight: 20 },
-  playRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  count: { fontSize: 14 },
-  shuffle: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: Radius.pill, paddingHorizontal: Spacing.lg, paddingVertical: 9, boxShadow: '0px 4px 14px rgba(113, 88, 245, 0.35)' },
-  shuffleText: { fontSize: 14, fontWeight: '700' },
+  list: { ...PageWidth, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
+  controls: { gap: Spacing.md },
+  status: { fontSize: 14, lineHeight: 20, paddingHorizontal: Spacing.xs, paddingBottom: Spacing.xs },
+  playRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, paddingLeft: Spacing.lg, paddingRight: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.xs },
+  count: { fontSize: 15, fontWeight: '600' },
+  shuffle: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: Radius.pill, paddingHorizontal: Spacing.lg, minHeight: 44 },
+  shuffleText: { fontSize: 15, fontWeight: '600' },
+  miniPlayer: { position: 'absolute', left: Spacing.lg, right: Spacing.lg },
   emptyButtons: { gap: Spacing.sm, alignItems: 'stretch' },
-  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15 },
-  group: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, borderRadius: Radius.lg },
-  groupIcon: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 16 },
+  group: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  first: { borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, paddingTop: Spacing.lg, marginTop: Spacing.md },
+  last: { borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg, paddingBottom: Spacing.lg },
   groupText: { flex: 1, gap: 2 },
-  groupTitle: { fontSize: 16, fontWeight: '500' },
-  groupSubtitle: { fontSize: 13 },
+  groupTitle: { fontSize: 16, fontWeight: '600' },
+  groupSubtitle: { fontSize: 14 },
 });

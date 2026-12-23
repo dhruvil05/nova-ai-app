@@ -1,7 +1,10 @@
+import { checkRepeat, describeRepeat, nextTime, type Every, type Repeat } from '@/lib/repeat';
 import { cancelReminder, listReminders, scheduleReminder } from '@/services/reminders';
 
 import { friendlyTime, integerInput, localDateTime, shown, stringInput, type Tool } from './tool';
 
+const EXACT_OFF =
+  'Exact alarms are off for Nova, so Android may deliver this a few minutes late. The user can turn on "Exact reminder times" in Nova Settings.';
 const MAX_AHEAD_MS = 366 * 24 * 60 * 60 * 1000;
 
 /** Reads "2026-10-24 18:00" or "2026-10-24T18:00" as the phone's local time. */
@@ -17,17 +20,42 @@ function parseLocalTime(text: string): Date {
   return date;
 }
 
+const EVERY: Every[] = ['daily', 'weekly', 'monthly', 'yearly'];
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+/** Reads "repeat" and "days"; "days" alone means weekly. */
+function repeatInput(input: Record<string, unknown>): Repeat | undefined {
+  const every = stringInput(input, 'repeat', { required: false, max: 20 }).toLowerCase();
+  const list = Array.isArray(input.days) ? input.days : typeof input.days === 'string' ? input.days.split(/[\s,]+/).filter(Boolean) : [];
+  if ((!every || every === 'none') && !list.length) return undefined;
+  if (every && every !== 'none' && !EVERY.includes(every as Every)) throw new Error(`"repeat" must be one of ${EVERY.join(', ')}.`);
+  const days = list.map((day) => {
+    const index = DAYS.indexOf(String(day).toLowerCase().slice(0, 3));
+    if (index < 0) throw new Error(`"days" must be from ${DAYS.join(', ')}.`);
+    return index;
+  });
+  if (!days.length) return { every: every as Every };
+  if (every === 'monthly' || every === 'yearly') throw new Error('"days" only works with a weekly reminder.');
+  return { every: 'weekly', days: [...new Set(days)] };
+}
+
 export const reminderTools: Tool[] = [
   {
     name: 'set_reminder',
     description:
-      'Schedules a notification on the phone that reminds the user of something. Give either "at" (a local date and time) or "in_minutes". Use the current time from your instructions to work out "at" for requests like "tomorrow at 9".',
+      'Schedules a notification on the phone that reminds the user of something. Give either "at" (a local date and time) or "in_minutes". Use the current time from your instructions to work out "at" for requests like "tomorrow at 9". For requests like "every Monday" or "daily", set "repeat" too, with "at" as the first time.',
     inputSchema: {
       type: 'object',
       properties: {
         text: { type: 'string', description: 'What to remind the user about, e.g. "Pay the electricity bill".' },
         at: { type: 'string', description: 'Local date and time as "YYYY-MM-DD HH:mm", 24-hour clock.' },
         in_minutes: { type: 'integer', description: 'Minutes from now, for requests like "in 20 minutes".' },
+        repeat: { type: 'string', enum: EVERY, description: 'Leave out for a reminder that fires once.' },
+        days: {
+          type: 'array',
+          items: { type: 'string', enum: DAYS },
+          description: 'For weekly reminders on certain days, e.g. ["mon","wed"]; ["mon","tue","wed","thu","fri"] for weekdays.',
+        },
       },
       required: ['text'],
     },
@@ -43,6 +71,26 @@ export const reminderTools: Tool[] = [
       if (at) date = parseLocalTime(at);
       else if (minutes !== undefined) date = new Date(Date.now() + minutes * 60_000);
       else throw new Error('Give either "at" or "in_minutes".');
+      const repeat = repeatInput(input);
+      if (repeat) {
+        checkRepeat(repeat, date);
+        const next = nextTime(repeat, date);
+        const { id, exact } = await scheduleReminder(text, date, repeat);
+        // Android starts a repeating reminder at its next matching time; it can't be told to wait.
+        const early = next.getTime() < date.getTime() - 60_000 && next.toDateString() !== date.toDateString();
+        const notes = [
+          early && `It starts on ${friendlyTime(next.getTime())}, earlier than asked: repeating reminders can't be set to begin later. Tell the user.`,
+          !exact && EXACT_OFF,
+        ].filter(Boolean);
+        return {
+          scheduled: true,
+          id,
+          at: localDateTime(next.getTime()),
+          when: describeRepeat(repeat, date),
+          repeats: true,
+          ...(notes.length && { note: notes.join(' ') }),
+        };
+      }
       if (date.getTime() <= Date.now()) throw new Error(`${localDateTime(date.getTime())} has already passed.`);
       if (date.getTime() - Date.now() > MAX_AHEAD_MS) throw new Error('Reminders can be at most a year ahead.');
 
@@ -52,15 +100,13 @@ export const reminderTools: Tool[] = [
         id,
         at: localDateTime(date.getTime()),
         when: friendlyTime(date.getTime()),
-        ...(!exact && {
-          note: 'Exact alarms are off for Nova, so Android may deliver this a few minutes late. The user can turn on "Exact reminder times" in Nova Settings.',
-        }),
+        ...(!exact && { note: EXACT_OFF }),
       };
     },
   },
   {
     name: 'list_reminders',
-    description: 'Lists the reminders that are scheduled and have not fired yet, soonest first, with their ids.',
+    description: 'Lists the reminders that are scheduled and have not fired yet, soonest first, with their ids. For repeating ones, "at" is the next time.',
     inputSchema: { type: 'object', properties: {} },
     icon: 'reminder',
     readsOnly: true,
@@ -70,7 +116,7 @@ export const reminderTools: Tool[] = [
       const reminders = await listReminders();
       return {
         count: reminders.length,
-        reminders: reminders.map((r) => ({ id: r.id, text: r.text, at: localDateTime(r.at) })),
+        reminders: reminders.map((r) => ({ id: r.id, text: r.text, at: localDateTime(r.at), ...(r.repeat && { repeats: describeRepeat(r.repeat, new Date(r.at)) }) })),
       };
     },
   },
@@ -90,7 +136,7 @@ export const reminderTools: Tool[] = [
       const id = stringInput(input, 'id', { max: 200 });
       const reminder = (await listReminders()).find((r) => r.id === id);
       // A missing reminder needs no confirmation; run() reports the error.
-      return reminder ? { title: 'Delete reminder?', message: `“${reminder.text}” on ${friendlyTime(reminder.at)}`, action: 'Delete' } : null;
+      return reminder ? { title: 'Delete reminder?', message: `“${reminder.text}” ${reminder.repeat ? describeRepeat(reminder.repeat, new Date(reminder.at)) : `on ${friendlyTime(reminder.at)}`}`, action: 'Delete' } : null;
     },
     run: async (input) => {
       const id = stringInput(input, 'id', { max: 200 });

@@ -1,16 +1,17 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 
 import { noteTitle } from '@/components/NoteCard';
+import { Text, TextInput } from '@/components/Text';
 import { Badge, Button, EmptyState, IconButton } from '@/components/ui';
 import { createNote, deleteNote, getNote, updateNote, type Note } from '@/db/notesRepo';
 import { confirm } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
 import { useNotesStore } from '@/store/notesStore';
 import { usePrivacyStore } from '@/store/privacyStore';
-import { noWebOutline, Spacing, useColors } from '@/theme';
+import { noWebOutline, PageWidth, Spacing, useColors } from '@/theme';
 
 /** Saves this long after typing stops (spec §10.1). */
 const AUTOSAVE_MS = 500;
@@ -161,10 +162,10 @@ function NoteEditor({ initial }: { initial: Note | null }) {
               <IconButton
                 icon={draft.isPrivate ? 'lock' : 'lockOpen'}
                 label={draft.isPrivate ? 'Make public' : 'Make private'}
-                color={draft.isPrivate ? colors.accent : colors.textSecondary}
+                variant={draft.isPrivate ? 'filled' : 'tonal'}
                 onPress={togglePrivate}
               />
-              <IconButton icon="delete" label="Delete note" color={colors.textSecondary} onPress={remove} />
+              <IconButton icon="delete" label="Delete note" variant="tonal" onPress={remove} />
             </View>
           ),
         }}
@@ -208,9 +209,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   lockedBody: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  headerActions: { flexDirection: 'row' },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.6, paddingVertical: Spacing.sm },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.md, minHeight: 18, marginBottom: Spacing.sm },
-  metaText: { fontSize: 12, fontWeight: '500' },
-  body: { flex: 1, fontSize: 17, lineHeight: 26, textAlignVertical: 'top', paddingBottom: Spacing.xl },
+  headerActions: { flexDirection: 'row', gap: Spacing.sm, marginRight: process.env.EXPO_OS === 'web' ? Spacing.lg : 0 },
+  title: { ...PageWidth, fontSize: 28, fontWeight: '700', letterSpacing: -0.6, paddingVertical: Spacing.sm },
+  meta: { ...PageWidth, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, minHeight: 26, marginBottom: Spacing.sm },
+  metaText: { fontSize: 14, fontWeight: '500' },
+  body: { ...PageWidth, flex: 1, fontSize: 17, lineHeight: 26, textAlignVertical: 'top', paddingBottom: Spacing.xl },
 });

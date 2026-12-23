@@ -1,11 +1,12 @@
 import { memo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ToolCall } from '@/ai/llm';
 import { findTool, type ToolResult } from '@/ai/tools';
 import { Radius, Spacing, useColors } from '@/theme';
 
 import { Icon } from './Icon';
+import { Text } from './Text';
 
 export interface ToolCardProps {
   call: ToolCall;
@@ -33,9 +34,8 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
       accessibilityRole="button"
       accessibilityLabel={`${label}${status ? `. ${status}` : ''}`}
       accessibilityState={{ expanded: open, busy: running }}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.shadow }]}>
+      style={[styles.card, open && styles.cardOpen, { backgroundColor: error ? colors.dangerSurface : colors.accentSoft }]}>
       <View style={styles.header}>
-        <View style={[styles.tile, { backgroundColor: error ? colors.dangerSurface : failed ? colors.surfaceStrong : colors.accentSoft }]}>
         {running ? (
           <ActivityIndicator size="small" color={colors.accent} style={styles.icon} />
         ) : (
@@ -45,7 +45,6 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
             color={error ? colors.danger : failed ? colors.textSecondary : colors.accent}
           />
         )}
-        </View>
         <View style={styles.text}>
           <Text style={[styles.label, { color: colors.text }]} numberOfLines={open ? undefined : 2}>
             {label}
@@ -59,7 +58,7 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
         <Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} color={colors.textSecondary} />
       </View>
       {open && (
-        <View style={[styles.details, { borderTopColor: colors.border }]}>
+        <View style={[styles.details, { borderTopColor: colors.borderStrong }]}>
           <Text selectable style={[styles.code, { color: colors.textSecondary }]}>
             {`${call.name}(${JSON.stringify(call.input, null, 2)})`}
             {result && `\n→ ${JSON.stringify(result, null, 2)}`}
@@ -71,12 +70,13 @@ export const ToolCard = memo(function ToolCard({ call, result, running }: ToolCa
 });
 
 const styles = StyleSheet.create({
-  card: { borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  tile: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm },
+  // Only as wide as its label, until it's opened to show the details.
+  card: { alignSelf: 'flex-start', maxWidth: '100%', borderRadius: Radius.lg, overflow: 'hidden' },
+  cardOpen: { alignSelf: 'stretch' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: 14, paddingVertical: 10 },
   icon: { width: 18, height: 18 },
-  text: { flex: 1, gap: 2 },
-  label: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
+  text: { flexShrink: 1, flexGrow: 1, gap: 2 },
+  label: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
   status: { fontSize: 13, lineHeight: 18 },
   details: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.md },
   code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 12, lineHeight: 17 },

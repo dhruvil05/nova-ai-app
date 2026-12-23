@@ -1,17 +1,18 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fileDetails, KIND_ICON } from '@/components/FileRow';
 import { Icon, type IconName } from '@/components/Icon';
+import { Text } from '@/components/Text';
 import { Badge, Button, Field } from '@/components/ui';
 import { getFile, setFileHiddenFromAi, type FileRecord } from '@/db/filesRepo';
 import { confirm } from '@/lib/confirm';
 import { deleteFile, openFile, renameFile, shareFile } from '@/services/files';
 import { useFilesStore } from '@/store/filesStore';
-import { GradientFill, Radius, Spacing, Type, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, Type, useColors } from '@/theme';
 
 /** Very long text is cut on screen, like the AI's read_file, so a big PDF doesn't stall the screen. */
 const SHOWN_CHARS = 20_000;
@@ -87,9 +88,9 @@ export default function FileScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title: file.name }} />
+      <Stack.Screen options={{ title: '' }} />
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.top, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+        <View style={[styles.top, { backgroundColor: colors.surface }]}>
           <View style={[styles.icon, { backgroundColor: file.kind === 'pdf' ? colors.dangerSurface : colors.accentSoft }]}>
             <Icon name={KIND_ICON[file.kind]} size={34} color={file.kind === 'pdf' ? colors.danger : colors.accent} />
           </View>
@@ -132,18 +133,18 @@ export default function FileScreen() {
         )}
         {message && <Text style={[styles.message, { color: colors.danger }]}>{message}</Text>}
 
-        <Text style={[Type.caption, styles.section, { color: colors.textSecondary }]}>{file.kind === 'txt' ? 'Text' : 'Text Nova can read'}</Text>
+        <Text style={[Type.label, styles.section, { color: colors.textSecondary }]}>{file.kind === 'txt' ? 'Text' : 'Text Nova can read'}</Text>
         {file.status === 'pending' ? (
           <View style={styles.pending}>
             <ActivityIndicator color={colors.textSecondary} />
             <Text style={{ color: colors.textSecondary }}>Reading text…</Text>
           </View>
         ) : file.status === 'failed' ? (
-          <View style={[styles.box, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+          <View style={[styles.box, { backgroundColor: colors.surface }]}>
             <Text style={[styles.boxText, { color: colors.textSecondary }]}>{file.error ?? 'Nova couldn’t read the text of this file.'}</Text>
           </View>
         ) : (
-          <View style={[styles.box, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+          <View style={[styles.box, { backgroundColor: colors.surface }]}>
             {cut && (
               <Text style={[styles.note, { color: colors.textSecondary }]}>
                 Showing the first {SHOWN_CHARS.toLocaleString()} of {text.length.toLocaleString()} characters.
@@ -174,17 +175,17 @@ function ActionTile({
   destructive?: boolean;
 }) {
   const colors = useColors();
-  const tint = primary ? colors.onAccent : destructive ? colors.danger : colors.accent;
+  const tint = primary ? colors.onPrimary : destructive ? colors.danger : colors.accent;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.94 }] }]}>
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]}>
       <View
         style={[
           styles.tileCircle,
-          primary ? GradientFill : { backgroundColor: destructive ? colors.dangerSurface : colors.surface, boxShadow: colors.shadow },
+          { backgroundColor: primary ? colors.primary : destructive ? colors.dangerSurface : colors.surface },
         ]}>
         <Icon name={icon} size={22} color={tint} />
       </View>
@@ -198,23 +199,23 @@ function ActionTile({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  content: { padding: Spacing.lg, gap: Spacing.lg },
+  content: { ...PageWidth, padding: Spacing.lg, gap: Spacing.lg },
   top: { alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.lg, padding: Spacing.xl },
-  icon: { width: 72, height: 72, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xs },
-  name: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
-  details: { fontSize: 13, textAlign: 'center' },
+  icon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xs },
+  name: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, textAlign: 'center' },
+  details: { fontSize: 14, textAlign: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm, marginTop: Spacing.xs },
   tiles: { flexDirection: 'row', justifyContent: 'space-around', gap: Spacing.xs },
   tile: { flex: 1, alignItems: 'center', gap: 6, maxWidth: 80 },
   tileCircle: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
-  tileLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  tileLabel: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   rename: { gap: Spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   action: { flexGrow: 1, minWidth: 140 },
   message: { fontSize: 14, lineHeight: 20 },
-  section: { marginLeft: Spacing.sm, marginBottom: -Spacing.sm },
+  section: { marginLeft: Spacing.xs, marginBottom: -Spacing.xs },
   pending: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   box: { borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm },
-  note: { fontSize: 13, fontStyle: 'italic' },
-  boxText: { fontSize: 15, lineHeight: 22 },
+  note: { fontSize: 14 },
+  boxText: { fontSize: 15, lineHeight: 23 },
 });

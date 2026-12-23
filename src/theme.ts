@@ -2,52 +2,63 @@ import { useColorScheme, type TextStyle } from 'react-native';
 
 export const Colors = {
   light: {
-    accent: '#7158F5',
-    /** Tinted background behind accent icons and selected items. */
-    accentSoft: '#EFEBFF',
-    onAccent: '#ffffff',
-    text: '#14141F',
-    textSecondary: '#5F6070',
-    textTertiary: '#9A9BA8',
-    background: '#F6F6FA',
+    /** Page background. */
+    background: '#EAF0EC',
+    /** Cards, inputs and raised round buttons. */
     surface: '#FFFFFF',
-    surfaceStrong: '#EEEEF4',
-    border: '#E7E7EE',
-    /** Border of a hovered input. */
-    borderStrong: '#C4C4D0',
-    userBubble: '#7158F5',
-    userBubbleText: '#ffffff',
-    danger: '#DC3545',
-    dangerSurface: '#FDEDEE',
-    success: '#16A34A',
-    successSurface: '#E8F7EE',
-    warning: '#D97706',
-    /** Soft lift under cards. */
-    shadow: '0px 1px 2px rgba(20, 20, 50, 0.04), 0px 6px 20px rgba(20, 20, 50, 0.06)',
-    /** Stronger lift under floating things (composer, mini player, dialogs). */
-    shadowStrong: '0px 8px 30px rgba(20, 20, 50, 0.14)',
+    /** Pressed cards, progress tracks and code. */
+    surfaceStrong: '#E1EAE4',
+    text: '#10201A',
+    textSecondary: '#4F6158',
+    textTertiary: '#667970',
+    border: '#DDE7E1',
+    /** Border of a hovered input, and switches that are off. */
+    borderStrong: '#9DAEA5',
+    /** Main fill: primary buttons, the hero card, your messages. */
+    primary: '#0F5C46',
+    onPrimary: '#FFFFFF',
+    /** Quieter text on `primary`. */
+    onPrimaryMuted: '#C3DDD2',
+    /** Accent-coloured text and icons on the background, cards and `accentSoft`. */
+    accent: '#0F5C46',
+    /** Tint behind accent icons, segmented controls and secondary buttons. */
+    accentSoft: '#D3E6DA',
+    /** The highlight: what's on or open. Always with `ink` on top. */
+    lime: '#C9F26B',
+    ink: '#10201A',
+    /** The floating tab bar. */
+    nav: '#10201A',
+    navMuted: '#B4C4BB',
+    danger: '#B3372B',
+    dangerSurface: '#FAE3DF',
+    success: '#16794F',
+    warning: '#855600',
+    /** Lift under floating things only: tab bar, mini player, dialogs. Cards are flat. */
+    shadowStrong: '0px 8px 24px rgba(16, 32, 26, 0.18)',
   },
   dark: {
-    accent: '#9D8BFF',
-    accentSoft: '#241F3F',
-    onAccent: '#ffffff',
-    text: '#F3F3F7',
-    textSecondary: '#A4A5B2',
-    textTertiary: '#6E6F7C',
-    background: '#0B0B10',
-    surface: '#16161E',
-    surfaceStrong: '#22222C',
-    border: '#272731',
-    borderStrong: '#454552',
-    userBubble: '#6A4FF0',
-    userBubbleText: '#ffffff',
-    danger: '#FF6B70',
-    dangerSurface: '#351518',
-    success: '#4ADE80',
-    successSurface: '#12291B',
-    warning: '#FBBF24',
-    shadow: '0px 0px 0px 1px rgba(255, 255, 255, 0.04)',
-    shadowStrong: '0px 10px 30px rgba(0, 0, 0, 0.55)',
+    background: '#0B1310',
+    surface: '#16211C',
+    surfaceStrong: '#22302A',
+    text: '#E9F2ED',
+    textSecondary: '#9DB0A6',
+    textTertiary: '#84968D',
+    border: '#25342D',
+    borderStrong: '#5B6C63',
+    primary: '#1B6B53',
+    onPrimary: '#FFFFFF',
+    onPrimaryMuted: '#CFE6DC',
+    accent: '#8FDDB8',
+    accentSoft: '#21362D',
+    lime: '#C9F26B',
+    ink: '#10201A',
+    nav: '#22302A',
+    navMuted: '#B4C4BB',
+    danger: '#FF9C8F',
+    dangerSurface: '#3B1D19',
+    success: '#8FDDB8',
+    warning: '#F0C25B',
+    shadowStrong: '0px 10px 30px rgba(0, 0, 0, 0.5)',
   },
 } as const;
 
@@ -57,22 +68,24 @@ export function useColors(): ThemeColors {
   return Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
 }
 
-/** Brand gradient for primary buttons, the send button and hero icons. */
-export const Gradient = 'linear-gradient(135deg, #8B6CFF 0%, #5B4CF0 100%)';
-/** The gradient as a style, over a solid accent for anywhere gradients aren't drawn. */
-export const GradientFill = { backgroundColor: '#7158F5', backgroundImage: Gradient } as const;
+/** The app's font, loaded in the root layout with weights 400 to 700. Text and TextInput from `@/components/Text` use it. */
+export const FONT = 'Figtree';
 
 export const Spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const Radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 } as const;
+export const Radius = { sm: 12, md: 16, lg: 22, xl: 26, pill: 999 } as const;
+
+/** Keeps pages readable on tablets and in landscape: full width on a phone, a centred column on anything wider. */
+export const PageWidth = { width: '100%', maxWidth: 680, alignSelf: 'center' } as const;
 
 /** Type scale; colours come from the theme at the call site. */
 export const Type = {
-  largeTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
-  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
-  headline: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
-  body: { fontSize: 16, lineHeight: 22 },
-  subhead: { fontSize: 14, lineHeight: 19 },
-  caption: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' },
+  largeTitle: { fontSize: 30, fontWeight: '700', letterSpacing: -0.6 },
+  title: { fontSize: 24, fontWeight: '700', letterSpacing: -0.4 },
+  headline: { fontSize: 17, fontWeight: '600', letterSpacing: -0.1 },
+  body: { fontSize: 16, lineHeight: 23 },
+  subhead: { fontSize: 14, lineHeight: 20 },
+  /** The name above a group of rows. */
+  label: { fontSize: 15, fontWeight: '600' },
 } as const satisfies Record<string, TextStyle>;
 
 /** Removes the browser's own focus ring on web, where inputs draw their own focus state. */

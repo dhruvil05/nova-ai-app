@@ -76,3 +76,7 @@ export async function deleteFile(db: SQLiteDatabase, id: number) {
   await deleteFileRow(db, id);
   changed();
 }
+
+export async function addFiles(): Promise<FileSummary[]> {
+  throw new Error('Sharing to Nova works on the phone, not in the web preview.');
+}

@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { chat, type ChatRequest, type ChatResult, type ToolCall } from '@/ai/llm';
 import { DEFAULT_PRIVACY, hideNumbers, listAiLog, requestGuard, saveAiPrivacy, type AiPrivacy } from '@/ai/privacy';
-import { executeTool, PRIVATE_TOOLS, TOOLS } from '@/ai/tools';
+import { executeTool, PRIVATE_TOOLS, TOOLS, withoutAreas } from '@/ai/tools';
 import { createConversation } from '@/db/conversationsRepo';
 import { addFile, setFileHiddenFromAi } from '@/db/filesRepo';
 import { addMemory } from '@/db/memoriesRepo';
@@ -28,6 +28,8 @@ jest.mock('@/store/providerStore', () => ({
 }));
 jest.mock('@/ai/title', () => ({ suggestTitle: async () => null }));
 jest.mock('@/ai/summary', () => ({ updateSummary: async () => {} }));
+let mockSearchKey = '';
+jest.mock('@/lib/secrets', () => ({ getSearchKey: async () => mockSearchKey }));
 jest.mock('@/lib/confirm', () => ({ confirm: jest.fn(async () => true) }));
 const fakeConfirm = jest.mocked(confirm);
 
@@ -118,16 +120,29 @@ describe('what Nova’s AI can use', () => {
     script(reply('Hi.'));
     await useChatStore.getState().send(db, 'hello');
     const [request] = requests;
-    expect(toolNames(request)).toEqual(PRIVATE_TOOLS.map((t) => t.name).sort());
+    expect(toolNames(request)).toEqual(withoutAreas(PRIVATE_TOOLS, ['web']).map((t) => t.name).sort());
     expect(request.system).not.toMatch(/Priya/);
     expect(request.system).toMatch(/private mode/);
   });
 
-  test('by default everything is offered, as before', async () => {
+  test('by default everything is offered, except web search until it has a key', async () => {
     script(reply('Hi.'));
     await useChatStore.getState().send(db, 'hello');
-    expect(toolNames(requests[0])).toEqual(TOOLS.map((t) => t.name).sort());
+    expect(toolNames(requests[0])).toEqual(withoutAreas(TOOLS, ['web']).map((t) => t.name).sort());
     expect(requests[0].system).toMatch(/Priya/);
+  });
+
+  test('with a search key, web search is offered until it’s turned off', async () => {
+    mockSearchKey = 'test-key';
+    script(reply('Hi.'));
+    await useChatStore.getState().send(db, 'hello');
+    await privacy({ off: ['web'] });
+    await useChatStore.getState().send(db, 'hello again');
+    mockSearchKey = '';
+    expect(toolNames(requests[0])).toContain('web_search');
+    expect(requests[0].system).toMatch(/web_search/);
+    expect(toolNames(requests[1])).not.toContain('web_search');
+    expect(requests[1].system).toMatch(/kept these from you: Web search/);
   });
 
   test('ask before sending: a no means the note is never read or sent', async () => {

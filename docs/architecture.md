@@ -14,6 +14,7 @@ How Nova is put together: its layers, how a request flows through the AI, where 
 - [Wake word](#wake-word)
 - [Home-screen widget](#home-screen-widget)
 - [Privacy and safety rules](#privacy-and-safety-rules)
+- [Sharing, web search and updates](#sharing-web-search-and-updates)
 - [Platform differences](#platform-differences)
 
 ## Overview
@@ -98,7 +99,7 @@ Everything lives in one SQLite database, `nova-secure.db`, encrypted with SQLCip
 - **Updating from a plain `nova.db`**: before the database opens, `encryptOldDatabase` attaches the new file with the key, copies everything with `sqlcipher_export`, copies `user_version`, then deletes the plain file. The new file is opened only after the old one is gone, so an interrupted copy is simply made again.
 - **No Android auto backup** (`allowBackup: false`): the backed-up database would be useless without the key, which Android doesn't back up, and before encryption it would have sent the plain database to Google Drive.
 - **Web preview**: no SQLCipher, so it keeps a plain `nova.db`.
-- **Backups** (`src/services/backup.ts`, Settings → Back up and restore, Android only): `createBackup` attaches a new file keyed with the user's password (SQLCipher's own key derivation) and copies everything with `sqlcipher_export`, keeping `user_version`; the file is shared with the share sheet and Nova's copy deleted. `restoreBackup` opens the picked file with the password, rejects a wrong password, a non-Nova file or one from a newer schema, runs `migrate` on it so an older backup gets today's columns, then replaces every table in one transaction (foreign keys checked at the end; full-text tables skipped, since note triggers rebuild them). API keys live in the secure store, so they're never in a backup.
+- **Backups** (`src/services/backup.ts`, Settings → Backup, Android only): `createBackup` attaches a new file keyed with the user's password (SQLCipher's own key derivation) and copies everything with `sqlcipher_export`, keeping `user_version`; the file is shared with the share sheet and Nova's copy deleted. `restoreBackup` opens the picked file with the password, rejects a wrong password, a non-Nova file or one from a newer schema, runs `migrate` on it so an older backup gets today's columns, then replaces every table in one transaction (foreign keys checked at the end; full-text tables skipped, since note triggers rebuild them). API keys live in the secure store, so they're never in a backup.
 
 | Table | Holds |
 | --- | --- |
@@ -147,7 +148,7 @@ Everything lives in one SQLite database, `nova-secure.db`, encrypted with SQLCip
 ## Wake word
 
 - **Native service** (`modules/wake-word`, Kotlin, spec §9.2): a foreground service of type microphone runs Picovoice Porcupine 4 on the phone with the built-in keyword "Jarvis", showing a low-priority notification with **Turn off**. Nothing leaves the phone until the word is heard; Porcupine itself checks the AccessKey with Picovoice online from time to time.
-- **On a wake**: the service chimes, stops listening (so speech recognition can have the microphone), keeps the CPU awake, and posts a full-screen notification that brings Nova up over the lock screen (speech recognition only gets the microphone reliably while Nova is on screen). If JavaScript is running, the module first marks Nova's window as allowed over the lock screen and sends `onWake`; `initWakeWord` (`src/store/wakeWordStore.ts`) then starts the same voice conversation as the header button. If JavaScript wasn't running, the wake is kept for two minutes and the conversation starts when Nova opens. Listening comes back when the conversation ends, or after three minutes as a safety net.
+- **On a wake**: the service chimes, stops listening (so speech recognition can have the microphone), keeps the CPU awake, and posts a full-screen notification that brings Nova up over the lock screen (speech recognition only gets the microphone reliably while Nova is on screen). If JavaScript is running, the module first marks Nova's window as allowed over the lock screen and sends `onWake`; `initWakeWord` (`src/store/wakeWordStore.ts`) then starts the same voice conversation as the button in the message box. If JavaScript wasn't running, the wake is kept for two minutes and the conversation starts when Nova opens. Listening comes back when the conversation ends, or after three minutes as a safety net.
 - **Sharing the microphone** (`src/services/wakeMic.ts`): voice typing and voice conversations each hold the wake word paused; it resumes when the last one lets go.
 - **Starting and restarts**: Android 14 and later only let an app start microphone listening while it's on screen, so the Settings switch starts it and Nova restarts it whenever it opens, if it's on. After a reboot a `BOOT_COMPLETED` receiver posts a notification to turn it back on, since starting the microphone at boot isn't allowed.
 - **Custom wake word** (spec §9.4): a `.ppn` from the Picovoice Console is copied into the app's `wake-word/` folder and passed to Porcupine as `keywordPath`; `src/lib/wakeWordFile.ts` reads the phrase from the file name and turns away files for another platform, language or Porcupine version. Changing the word or the sensitivity restarts the service with the new settings (`startOptions`).
@@ -183,6 +184,13 @@ These are enforced in code, not left to the prompt.
 - **Destructive actions need confirmation.** `forget`, `cancel_reminder` and `delete_note` ask on screen first, and a "no" goes back to the model.
 - **Tool output is data, not instructions.** The system prompt says so, and destructive actions still need confirmation, which limits prompt injection from stored content.
 - **API keys** stay in secure storage and are sent only to their own provider.
+
+## Sharing, web search and updates
+
+- **Share to Nova**: `expo-sharing`'s config plugin adds the share-sheet entry. A share arrives as the link `newnova://expo-sharing`, which `src/app/+native-intent.ts` turns into the `/share` screen. Links aren't resolved, since that would open the page.
+- **Web search**: `src/ai/tools/web.ts` calls Tavily through `src/services/webSearch.ts`. The tool is offered only when a key is saved. There is deliberately no tool that opens an address the AI chooses: a page or note with hidden instructions could use it to send private text elsewhere.
+- **Automatic backups**: `src/services/autoBackup.ts` runs from `_layout.tsx` at start and whenever Nova comes to the front. Nothing runs in the background, because the data only changes while Nova is open. Old backups are deleted only after the new copy's size is checked.
+- **Updates**: `expo-updates` with the `appVersion` runtime version: an update reaches only builds with the same `version` in `app.json`.
 
 ## Platform differences
 

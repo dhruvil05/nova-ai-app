@@ -19,7 +19,9 @@ You talk to one assistant, and it does the work for you: it saves and finds your
 - **Music** from the phone's library and imported files, by song, artist or album, with lock-screen controls, shuffle and repeat.
 - **Photos** in chat for models that can see images, **voice typing**, spoken, hands-free conversations in English, Hindi or Gujarati, and a wake word that works with the screen locked.
 - **AI privacy**: choose what the AI can use, a private mode that sends nothing about you, account and card numbers hidden before anything is sent, and a log of every request.
-- **Your data, protected**: an encrypted database, password-protected backups you can restore on a new phone, and a check before any link in a reply opens.
+- **Your data, protected**: an encrypted database, password-protected backups, automatic if you like, that you can restore on a new phone, and a check before any link in a reply opens.
+- **Share to Nova** from any app: ask about a link, photo or document, or keep it as a note or file.
+- **Web search** with your own free key, for news, weather, prices and other current facts.
 - **Home-screen widget** to start talking to Nova or write a note in one tap.
 
 ## Technology
@@ -45,11 +47,11 @@ Expo SDK 58 (React Native 0.88, React 19) · TypeScript · Expo Router · SQLite
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/notes-list.png" width="250" alt="The Notes tab with two notes, one written by Nova and marked AI, and a row saying one private note is hidden, with Unlock" />
+      <img src="docs/screenshots/notes-list.png" width="250" alt="The Notes tab as a grid of cards, with a green card saying one private note is hidden, with Unlock, and a tinted card for a note Nova wrote" />
       <br /><sub><b>Notes</b>, with private ones locked away</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/file-page.png" width="250" alt="A file page for a leave application written by Nova, with Share, Rename, Hide from AI and Delete buttons above its text" />
+      <img src="docs/screenshots/file-page.png" width="250" alt="A file page for a leave application written by Nova, with Open, Share, Rename, Hide from AI and Delete buttons above its text" />
       <br /><sub><b>Files</b> Nova can read and write</sub>
     </td>
     <td align="center" width="33%">
@@ -70,7 +72,7 @@ npm install
 npx expo start
 ```
 
-Nova runs in its own development build, not Expo Go. See [installation](docs/installation.md) to build and install it, then add an AI service in **Settings → Add provider**.
+Nova runs in its own development build, not Expo Go. See [installation](docs/installation.md) to build and install it, then add an AI service in **Settings → Providers → Add provider**.
 
 ## Documentation
 

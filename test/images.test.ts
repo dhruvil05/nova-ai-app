@@ -110,3 +110,12 @@ describe('photos in the chat history', () => {
     expect(history[0].content).toBe('');
   });
 });
+
+test('something shared waits in the box of a new chat, unsent, until another chat is opened', async () => {
+  const { useChatStore } = await Promise.resolve(jest.requireActual<typeof import('@/store/chatStore')>('@/store/chatStore'));
+  const image = { uri: 'a.jpg', mimeType: 'image/jpeg', width: 1, height: 1 };
+  await useChatStore.getState().startDraft({} as never, { text: 'https://a.test', images: [image] });
+  expect(useChatStore.getState()).toMatchObject({ conversationId: null, messages: [], streaming: null, draft: { text: 'https://a.test', images: [image] } });
+  await useChatStore.getState().open({} as never, null);
+  expect(useChatStore.getState().draft).toBeNull();
+});

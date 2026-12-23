@@ -3,6 +3,8 @@ import { defaultDatabaseDirectory, openDatabaseAsync, type SQLiteDatabase } from
 
 import { LATEST_VERSION, migrate } from '@/db/migrate';
 
+import { saveRemindersForBackup } from './reminders';
+
 // A backup is a copy of Nova's database encrypted with SQLCipher using a
 // password the user chooses (not the phone's key), so it can be restored on
 // another phone. Files, photos and songs aren't in it, nor are API keys.
@@ -24,9 +26,14 @@ export function deleteBackupCopy(uri: string) {
 }
 
 /** Makes the encrypted backup file and returns its file:// URI; delete it once shared. */
-export async function createBackup(db: SQLiteDatabase, password: string, now = new Date()): Promise<string> {
+export async function createBackup(
+  db: SQLiteDatabase,
+  password: string,
+  now = new Date(),
+  name = `nova-backup-${now.toISOString().slice(0, 10)}.db`
+): Promise<string> {
   if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters.`);
-  const name = `nova-backup-${now.toISOString().slice(0, 10)}.db`;
+  await saveRemindersForBackup(db);
   const path = `${defaultDatabaseDirectory}/${name}`;
   const file = new File(`file://${path}`);
   if (file.exists) file.delete();

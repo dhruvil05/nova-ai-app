@@ -49,7 +49,7 @@ For example `Cannot find native module 'ExpoPushTokenManager'`, or Nova saying a
 ## Request failed (401)
 
 The provider rejected the API key.
-- Check the key in **Settings → Edit provider**: paste only the key itself, with no label in front.
+- Check the key in **Settings → Providers → Edit**: paste only the key itself, with no label in front.
 - "API key expired": create a new key at the provider.
 
 ## Can't reach Ollama or LM Studio
@@ -60,7 +60,7 @@ The provider rejected the API key.
 
 ## Reminders arrive late
 
-Android delays reminders without the "Alarms & reminders" permission. Turn on **Settings → Reminders → Exact reminder times**.
+Android delays reminders without the "Alarms & reminders" permission. Turn on **Settings → Reminders and updates → Exact reminder times**.
 
 ## Model replies without using tools
 
@@ -98,13 +98,13 @@ An error ending in "This model may not accept photos" means the chosen model can
 
 ## The wake word doesn't respond
 
-- **"Picovoice refused this AccessKey"** or **"couldn't be checked"**: check the key in Settings → Lock screen → Wake word, and that the phone is online; Porcupine checks the key with Picovoice from time to time. Free accounts allow a limited number of devices.
+- **"Picovoice refused this AccessKey"** or **"couldn't be checked"**: check the key in Settings → Wake word, and that the phone is online; Porcupine checks the key with Picovoice from time to time. Free accounts allow a limited number of devices.
 - **Works for a while, then stops**: Android put Nova to sleep. On the same screen, turn battery optimisation off for Nova; on Xiaomi, Vivo, Oppo, Realme and Samsung also allow Autostart and set battery to No restrictions in Nova's app settings ([dontkillmyapp.com](https://dontkillmyapp.com/) has the steps per brand).
 - **After a restart**: Android doesn't let apps start the microphone at boot. Tap the "Turn back on" notification, or just open Nova.
 - **Nova doesn't come up over the lock screen**: on Android 14 and later, allow full-screen notifications for Nova (phone Settings → Apps → Nova → Notifications, or Special app access → Full-screen notifications). Otherwise tap the "Nova heard you" notification.
 - **"This file is for iPhone" / "Porcupine 3" / "English"** when importing a wake word: download the file again from the Picovoice Console for English, Android and the latest Porcupine version.
 - **"Unlock your phone to continue"**: the phone was locked, so Nova kept your notes, files, chats and memories hidden. Unlock with fingerprint, face or PIN when the prompt appears and Nova answers in full. If no prompt appears, tap **Unlock for full access**.
-- **Voice ID doesn't recognise you**: tap **Test my voice** in Settings → Lock screen → Wake word → Voice ID. A low score usually means a noisy room or a short reply; speak a full sentence, or **Record again** somewhere quiet, or set **Strictness** to Relaxed. If the screen says Voice ID needs Android 13, the phone can't save the speech it hears, so Nova can't check the voice.
+- **Voice ID doesn't recognise you**: tap **Test my voice** in Settings → Wake word → Your voice only. A low score usually means a noisy room or a short reply; speak a full sentence, or **Record my voice again** somewhere quiet, or set **Strictness** to Relaxed. If the screen says Voice ID needs Android 13, the phone can't save the speech it hears, so Nova can't check the voice.
 - **"Picovoice refused this AccessKey" when setting up Voice ID**: Eagle (speaker recognition) may not be included in your Picovoice plan. Check the Picovoice Console.
 - **Wakes up by mistake, or misses you**: change Sensitivity on the Wake word screen.
 - **The listening notification is missing**: allow notifications for Nova; the wake word works without it, but you can't see or stop it from there.

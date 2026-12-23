@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { Fragment, memo, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { openLink } from '@/lib/openLink';
 import { Radius, Spacing, useColors, type ThemeColors } from '@/theme';
 
 import { Icon } from './Icon';
+import { Text } from './Text';
 
 /**
  * A small Markdown renderer for chat replies: headings, lists, quotes, tables,

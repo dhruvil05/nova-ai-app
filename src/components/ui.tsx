@@ -1,11 +1,10 @@
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   View,
   type StyleProp,
   type SwitchProps,
@@ -14,13 +13,14 @@ import {
 } from 'react-native';
 
 import { useHover } from '@/hooks/useHover';
-import { GradientFill, noWebOutline, Radius, Spacing, Type, useColors } from '@/theme';
+import { noWebOutline, Radius, Spacing, Type, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
+import { Text, TextInput } from './Text';
 
 /** Shared building blocks: every screen is made from these so the app looks like one thing. */
 
-/** A large screen title with optional actions on the right, used at the top of each tab. */
+/** A large screen title, used at the top of each tab: its own actions on the right, then Settings. */
 export function TabHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   const colors = useColors();
   return (
@@ -31,36 +31,40 @@ export function TabHeader({ title, subtitle, children }: { title: string; subtit
         </Text>
         {subtitle && <Text style={[Type.subhead, { color: colors.textSecondary }]}>{subtitle}</Text>}
       </View>
-      {children && <View style={styles.tabHeaderActions}>{children}</View>}
+      <View style={styles.tabHeaderActions}>
+        {children}
+        <IconButton icon="settings" label="Settings" variant="tonal" onPress={() => router.push('/settings')} />
+      </View>
     </View>
   );
 }
 
-/** A raised white (or dark grey) card. Pressable when given `onPress`. */
-export function Card({
-  children,
-  onPress,
-  onLongPress,
-  style,
-  accessibilityLabel,
-}: {
-  children: ReactNode;
-  onPress?: () => void;
-  onLongPress?: () => void;
-  style?: StyleProp<ViewStyle>;
-  accessibilityLabel?: string;
-}) {
+/** The solid green card for the one thing that matters most on a page. Text on it is `onPrimary`; buttons use the lime variant. */
+export function Hero({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
-  const base = [styles.card, { backgroundColor: colors.surface, boxShadow: colors.shadow }];
-  if (!onPress && !onLongPress) return <View style={[base, style]}>{children}</View>;
+  return <View style={[styles.hero, { backgroundColor: colors.primary }, style]}>{children}</View>;
+}
+
+/** A shortcut to a settings page that also says how things stand. The icon turns lime while the feature is on. */
+export function Tile({ icon, title, state, on, onPress }: { icon: IconName; title: string; state: string; on?: boolean; onPress: () => void }) {
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={onLongPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [base, style, pressed && { backgroundColor: colors.surfaceStrong, transform: [{ scale: 0.985 }] }]}>
-      {children}
+      accessibilityLabel={`${title}, ${state}`}
+      style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? colors.surfaceStrong : colors.surface }]}>
+      <View style={[styles.tileIcon, { backgroundColor: on ? colors.lime : colors.accentSoft }]}>
+        <Icon name={icon} size={21} color={on ? colors.ink : colors.accent} />
+      </View>
+      <View style={styles.tileText}>
+        <Text style={[styles.tileTitle, { color: colors.text }]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[Type.subhead, { color: colors.textSecondary }]} numberOfLines={1}>
+          {state}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -69,23 +73,27 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
   const colors = useColors();
   return (
     <View style={styles.section}>
-      {title && <Text style={[Type.caption, styles.sectionTitle, { color: colors.textSecondary }]}>{title}</Text>}
-      <View style={[styles.sectionCard, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>{children}</View>
+      {title && (
+        <Text style={[Type.label, styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
+          {title}
+        </Text>
+      )}
+      <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>{children}</View>
       {footer && <Text style={[styles.footer, { color: colors.textSecondary }]}>{footer}</Text>}
     </View>
   );
 }
 
-/** A rounded square holding an icon; tinted with the accent, or red for destructive rows. */
-export function IconTile({ icon, destructive, size = 34 }: { icon: IconName; destructive?: boolean; size?: number }) {
+/** A tinted circle holding an icon; red for destructive rows. */
+export function IconTile({ icon, destructive, size = 38 }: { icon: IconName; destructive?: boolean; size?: number }) {
   const colors = useColors();
   return (
     <View
       style={[
         styles.iconTile,
-        { width: size, height: size, borderRadius: size * 0.3, backgroundColor: destructive ? colors.dangerSurface : colors.accentSoft },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: destructive ? colors.dangerSurface : colors.accentSoft },
       ]}>
-      <Icon name={icon} size={size * 0.56} color={destructive ? colors.danger : colors.accent} />
+      <Icon name={icon} size={Math.round(size * 0.52)} color={destructive ? colors.danger : colors.accent} />
     </View>
   );
 }
@@ -101,28 +109,32 @@ interface RowProps {
   onPress?: () => void;
   right?: ReactNode;
   first?: boolean;
+  /** Shows all of a long title, such as a memory. */
+  wrap?: boolean;
+  /** For a row that opens more options below it: whether they're showing. */
+  expanded?: boolean;
 }
 
-export function Row({ title, subtitle, value, icon, selected, destructive, chevron, onPress, right, first }: RowProps) {
+export function Row({ title, subtitle, value, icon, selected, destructive, chevron, onPress, right, first, wrap, expanded }: RowProps) {
   const colors = useColors();
   const tint = destructive ? colors.danger : colors.text;
   // `right` sits beside the pressable area, not inside it, so it can hold its own buttons.
   return (
     <View style={styles.rowOuter}>
-      {!first && <View style={[styles.divider, { left: icon ? 62 : Spacing.lg, backgroundColor: colors.border }]} />}
+      {!first && <View style={[styles.divider, { left: icon ? 66 : Spacing.lg, backgroundColor: colors.border }]} />}
       <Pressable
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityState={selected !== undefined ? { selected } : undefined}
+        accessibilityState={selected !== undefined || expanded !== undefined ? { selected, expanded } : undefined}
         style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceStrong }]}>
         {icon && <IconTile icon={icon} destructive={destructive} />}
         <View style={styles.rowText}>
-          <Text style={[styles.rowTitle, { color: tint }]} numberOfLines={1}>
+          <Text style={[styles.rowTitle, { color: tint }]} numberOfLines={wrap ? undefined : 2}>
             {title}
           </Text>
           {subtitle && (
-            <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+            <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]} numberOfLines={3}>
               {subtitle}
             </Text>
           )}
@@ -133,11 +145,15 @@ export function Row({ title, subtitle, value, icon, selected, destructive, chevr
           </Text>
         )}
         {selected && (
-          <View style={[styles.check, { backgroundColor: colors.accent }]}>
-            <Icon name="check" size={14} color={colors.onAccent} />
+          <View style={[styles.check, { backgroundColor: colors.primary }]}>
+            <Icon name="check" size={14} color={colors.onPrimary} />
           </View>
         )}
-        {chevron && <Icon name="chevronRight" size={18} color={colors.textTertiary} />}
+        {expanded !== undefined ? (
+          <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={20} color={colors.textTertiary} />
+        ) : (
+          chevron && <Icon name="chevronRight" size={20} color={colors.textTertiary} />
+        )}
       </Pressable>
       {right && <View style={styles.rowRight}>{right}</View>}
     </View>
@@ -162,7 +178,6 @@ export function Field({
         style={[
           styles.fieldBox,
           { backgroundColor: colors.surface, borderColor },
-          focused && { boxShadow: `0px 0px 0px 4px ${colors.accentSoft}` },
         ]}>
         <TextInput
           placeholderTextColor={colors.textTertiary}
@@ -205,8 +220,7 @@ export function SearchField({
     <View
       style={[
         styles.search,
-        { backgroundColor: colors.surface, borderColor: focused ? colors.accent : colors.border },
-        focused && { boxShadow: `0px 0px 0px 4px ${colors.accentSoft}` },
+        { backgroundColor: colors.surface, borderColor: focused ? colors.accent : colors.surface },
       ]}>
       <Icon name="search" size={18} color={colors.textTertiary} />
       <TextInput
@@ -243,45 +257,89 @@ export function Button({
   loading,
   disabled,
   icon,
+  small,
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  /** lime and onHero are for buttons on a green Hero card. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'lime' | 'onHero';
   loading?: boolean;
   disabled?: boolean;
   icon?: IconName;
+  small?: boolean;
+  accessibilityLabel?: string;
 }) {
   const colors = useColors();
-  const primary = variant === 'primary';
-  const background = primary ? colors.accent : variant === 'danger' ? colors.dangerSurface : colors.surface;
-  const foreground = primary ? colors.onAccent : variant === 'danger' ? colors.danger : colors.text;
+  const [background, foreground] = {
+    primary: [colors.primary, colors.onPrimary],
+    secondary: [colors.accentSoft, colors.text],
+    danger: [colors.dangerSurface, colors.danger],
+    lime: [colors.lime, colors.ink],
+    onHero: ['rgba(255, 255, 255, 0.14)', colors.onPrimary],
+  }[variant];
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      hitSlop={small ? 4 : undefined}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: background, opacity: disabled ? 0.45 : 1 },
-        primary
-          ? { ...GradientFill, boxShadow: disabled ? undefined : '0px 6px 18px rgba(113, 88, 245, 0.35)' }
-          : variant === 'secondary' && { borderWidth: 1, borderColor: colors.border },
-        pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 },
+        small && styles.buttonSmall,
+        { backgroundColor: background, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
+        pressed && { transform: [{ scale: 0.98 }] },
       ]}>
       {loading ? (
         <ActivityIndicator color={foreground} />
       ) : (
         <>
           {icon && <Icon name={icon} size={18} color={foreground} />}
-          <Text style={[styles.buttonText, { color: foreground }]}>{title}</Text>
+          <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: foreground }]} numberOfLines={2}>
+            {title}
+          </Text>
         </>
       )}
     </Pressable>
   );
 }
 
-/** A pill for picking one option from a short list. */
+/** One choice out of two to four, side by side: filters, tabs inside a page, Low / Medium / High. */
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { value: T; label: string }[];
+  /** null when none of the options is the current one. */
+  value: T | null;
+  onChange: (value: T) => void;
+}) {
+  const colors = useColors();
+  return (
+    <View style={[styles.segments, { backgroundColor: colors.accentSoft }]}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={({ pressed }) => [styles.segment, selected && { backgroundColor: colors.primary }, pressed && !selected && { opacity: 0.6 }]}>
+            <Text style={[styles.segmentText, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A pill for picking one option when there are too many for a Segmented control. */
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const colors = useColors();
   return (
@@ -292,11 +350,11 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
       style={({ pressed }) => [
         styles.chip,
         selected
-          ? { backgroundColor: colors.text, borderColor: colors.text }
-          : { backgroundColor: colors.surface, borderColor: colors.border },
+          ? { backgroundColor: colors.primary }
+          : { backgroundColor: colors.surface },
         pressed && { opacity: 0.8 },
       ]}>
-      <Text style={[styles.chipText, { color: selected ? colors.background : colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.chipText, { color: selected ? colors.onPrimary : colors.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -312,11 +370,11 @@ export function IconButton({
   label: string;
   onPress: () => void;
   color?: string;
-  /** plain: bare icon. tonal: raised round button. filled: brand gradient. */
+  /** plain: bare icon. tonal: round button on the page. filled: the page's main action. */
   variant?: 'plain' | 'tonal' | 'filled';
 }) {
   const colors = useColors();
-  const tint = color ?? (variant === 'filled' ? colors.onAccent : colors.text);
+  const tint = color ?? (variant === 'filled' ? colors.onPrimary : colors.text);
   return (
     <Pressable
       onPress={onPress}
@@ -325,19 +383,16 @@ export function IconButton({
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.iconButton,
-        variant === 'tonal' && { backgroundColor: colors.surface, boxShadow: colors.shadow },
-        variant === 'filled' && {
-          ...GradientFill,
-          boxShadow: '0px 4px 14px rgba(113, 88, 245, 0.35)',
-        },
-        pressed && (variant === 'plain' ? { backgroundColor: colors.surfaceStrong } : { transform: [{ scale: 0.92 }] }),
+        variant === 'tonal' && { backgroundColor: colors.surface },
+        variant === 'filled' && { backgroundColor: colors.primary },
+        pressed && (variant === 'filled' ? { opacity: 0.8 } : { backgroundColor: colors.surfaceStrong }),
       ]}>
-      <Icon name={icon} size={variant === 'plain' ? 22 : 20} color={tint} />
+      <Icon name={icon} size={22} color={tint} />
     </Pressable>
   );
 }
 
-/** A friendly placeholder for an empty list: gradient icon, title, text and an optional action. */
+/** A friendly placeholder for an empty list: icon, title, text and an optional action. */
 export function EmptyState({
   icon,
   title,
@@ -352,10 +407,8 @@ export function EmptyState({
   const colors = useColors();
   return (
     <View style={styles.empty}>
-      <View style={[styles.emptyGlow, { backgroundColor: colors.accentSoft }]}>
-        <View style={[styles.emptyIcon, { ...GradientFill }]}>
-          <Icon name={icon} size={30} color="#ffffff" />
-        </View>
+      <View style={[styles.emptyIcon, { backgroundColor: colors.accentSoft }]}>
+        <Icon name={icon} size={32} color={colors.accent} />
       </View>
       <Text style={[Type.title, styles.center, { color: colors.text }]}>{title}</Text>
       {message && <Text style={[styles.emptyText, { color: colors.textSecondary }]}>{message}</Text>}
@@ -364,15 +417,17 @@ export function EmptyState({
   );
 }
 
-/** An on/off switch in the brand colours. */
-export function Toggle(props: SwitchProps) {
+/** An on/off switch. `onHero` is for the green Hero card, where it turns lime. */
+export function Toggle({ onHero, ...props }: SwitchProps & { onHero?: boolean }) {
   const colors = useColors();
+  const off = onHero ? 'rgba(255, 255, 255, 0.3)' : colors.borderStrong;
+  const thumb = onHero && props.value ? colors.ink : '#FFFFFF';
   return (
     <Switch
-      trackColor={{ false: colors.borderStrong, true: colors.accent }}
-      thumbColor="#ffffff"
-      {...(process.env.EXPO_OS === 'web' ? { activeThumbColor: '#ffffff' } : {})}
-      ios_backgroundColor={colors.borderStrong}
+      trackColor={{ false: off, true: onHero ? colors.lime : colors.primary }}
+      thumbColor={thumb}
+      {...(process.env.EXPO_OS === 'web' ? { activeThumbColor: thumb } : {})}
+      ios_backgroundColor={off}
       {...props}
     />
   );
@@ -396,44 +451,52 @@ export function Badge({ label, icon, tone = 'neutral' }: { label: string; icon?:
 }
 
 const styles = StyleSheet.create({
-  tabHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.xl - 4, paddingRight: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.sm, gap: Spacing.sm },
+  tabHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: Spacing.sm, gap: Spacing.sm },
   tabHeaderText: { flex: 1, gap: 2 },
   tabHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  card: { borderRadius: Radius.lg, padding: Spacing.lg },
-  section: { gap: Spacing.sm },
-  sectionTitle: { marginLeft: Spacing.sm },
+  hero: { borderRadius: Radius.xl, padding: 20, gap: Spacing.lg },
+  tile: { flexGrow: 1, flexBasis: '47%', minWidth: 140, borderRadius: Radius.lg, padding: Spacing.lg, gap: 14 },
+  tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  tileText: { gap: 2 },
+  tileTitle: { fontSize: 16, fontWeight: '600' },
+  section: { gap: 10 },
+  sectionTitle: { marginLeft: Spacing.xs },
   sectionCard: { borderRadius: Radius.lg, overflow: 'hidden' },
-  footer: { fontSize: 13, lineHeight: 18, marginHorizontal: Spacing.sm },
+  footer: { fontSize: 14, lineHeight: 20, marginHorizontal: Spacing.xs },
   iconTile: { alignItems: 'center', justifyContent: 'center' },
   rowOuter: { flexDirection: 'row', alignItems: 'center' },
-  divider: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 12, minHeight: 56 },
+  divider: { position: 'absolute', top: 0, right: 0, height: 1 },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 13, minHeight: 60 },
   rowRight: { paddingRight: Spacing.md },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 16, fontWeight: '500' },
-  rowSubtitle: { fontSize: 13, lineHeight: 18 },
+  rowTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  rowSubtitle: { fontSize: 14, lineHeight: 19 },
   rowValue: { fontSize: 15, maxWidth: '50%' },
-  check: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   fieldWrap: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', marginLeft: Spacing.xs },
-  fieldBox: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.md, borderWidth: 1, paddingRight: Spacing.xs },
+  label: { fontSize: 14, fontWeight: '600', marginLeft: Spacing.xs },
+  fieldBox: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.md, borderWidth: 1.5, paddingRight: Spacing.xs },
   fieldInput: { flex: 1, fontSize: 16, paddingHorizontal: Spacing.lg, paddingVertical: 13 },
-  fieldMultiline: { minHeight: 112, lineHeight: 22, textAlignVertical: 'top' },
-  hint: { fontSize: 13, lineHeight: 18, marginHorizontal: Spacing.xs },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.pill, borderWidth: 1, paddingLeft: Spacing.lg, paddingRight: Spacing.sm, minHeight: 48 },
+  fieldMultiline: { minHeight: 112, lineHeight: 23, textAlignVertical: 'top' },
+  hint: { fontSize: 14, lineHeight: 19, marginHorizontal: Spacing.xs },
+  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.pill, borderWidth: 1.5, paddingLeft: Spacing.lg, paddingRight: Spacing.sm, minHeight: 50 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 12 },
-  searchClear: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  button: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, minHeight: 52, paddingVertical: 14, paddingHorizontal: Spacing.xl },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  chip: { borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, minHeight: 36, justifyContent: 'center' },
-  chipText: { fontSize: 14, fontWeight: '600' },
-  iconButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  searchClear: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  button: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill, minHeight: 52, paddingVertical: 12, paddingHorizontal: Spacing.xl },
+  buttonSmall: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 18 },
+  buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
+  buttonTextSmall: { fontSize: 15 },
+  segments: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4 },
+  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill, minHeight: 40, paddingHorizontal: Spacing.sm },
+  segmentText: { fontSize: 15, fontWeight: '600' },
+  chip: { borderRadius: Radius.pill, paddingHorizontal: 18, paddingVertical: 10, minHeight: 42, justifyContent: 'center' },
+  chipText: { fontSize: 15, fontWeight: '600' },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', gap: Spacing.md, marginTop: Spacing.xxl, paddingHorizontal: Spacing.xl },
-  emptyGlow: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm },
-  emptyIcon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 8px 20px rgba(113, 88, 245, 0.4)' },
+  emptyIcon: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xs },
   center: { textAlign: 'center' },
-  emptyText: { fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 320 },
+  emptyText: { fontSize: 16, lineHeight: 23, textAlign: 'center', maxWidth: 340 },
   emptyAction: { marginTop: Spacing.sm, alignSelf: 'stretch', alignItems: 'center' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: Radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  badgeText: { fontSize: 12, fontWeight: '600' },
 });

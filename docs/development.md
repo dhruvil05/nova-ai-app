@@ -31,7 +31,7 @@ Run lint, the typecheck and the tests before calling a change done.
 src/
 ├── app/                    # Screens; every file is a route (Expo Router)
 │   ├── _layout.tsx         # Root: theme, SQLite, providers, confirm dialog, lock on background
-│   ├── (tabs)/             # Bottom tabs: index.tsx (AI chat), notes.tsx, music.tsx, files.tsx
+│   ├── (tabs)/             # Tabs under the floating bar: index.tsx (AI chat), notes.tsx, music.tsx, files.tsx
 │   ├── note/[id].tsx       # Note editor with autosave
 │   ├── music/collection.tsx # An artist's or album's songs
 │   ├── player.tsx          # Full player: seek, shuffle, repeat, up next
@@ -39,8 +39,12 @@ src/
 │   ├── voices.tsx          # Choose the voice for spoken replies
 │   ├── wake-word.tsx       # Wake word: on/off, Picovoice AccessKey, battery settings
 │   ├── conversations.tsx   # Past chats and search
-│   ├── settings.tsx        # Providers, model, instructions, memory, reminders, data
-│   ├── instructions.tsx    # Custom instructions
+│   ├── settings.tsx        # The model in use, and a tile for each group of settings
+│   ├── providers.tsx       # Saved AI providers and models on this phone
+│   ├── about-you.tsx       # Custom instructions and memories
+│   ├── instructions.tsx    # Edit custom instructions
+│   ├── voice.tsx           # Voice language, spoken replies and speed
+│   ├── reminders-updates.tsx # Exact reminder times, version, check for updates
 │   ├── provider/[id].tsx   # Add or edit an AI provider
 │   └── models.tsx          # Switch provider and model
 ├── ai/
@@ -56,10 +60,10 @@ src/
 ├── db/                     # migrate.ts and one repository per table
 ├── services/               # reminders, photo attachments, voice typing, music library, player, files
 ├── store/                  # Zustand: chat, providers, notes, privacy
-├── components/             # ui.tsx (shared building blocks), message bubbles, tool cards, note cards, composer, dialogs, Markdown
-├── hooks/                  # useHover
+├── components/             # ui.tsx (shared building blocks), Text.tsx (text in the app font), FloatingTabBar.tsx, message bubbles, tool cards, note cards, composer, dialogs, Markdown
+├── hooks/                  # useHover, useTabBarSpace (room for the floating tab bar)
 ├── lib/                    # Secure keys, confirm, unlock, navigation, formatting
-└── theme.ts                # Colours, gradient, shadows, type scale, spacing, radii
+└── theme.ts                # Colours for light and dark, font, type scale, spacing, radii
 modules/                    # Nova's own native modules (Kotlin): nova-media (songs, tags), nova-docs (PDF and Word text), wake-word (Porcupine service)
 test/                       # Jest tests and the SQLite test adapter
 docs/                       # This documentation and screenshots
@@ -67,6 +71,7 @@ docs/                       # This documentation and screenshots
 
 ## Conventions
 
+- **Text and colours.** Use `Text` and `TextInput` from `src/components/Text.tsx`, not React Native's, so the app font applies, and take colours from `useColors()`. Tab screens leave room for the floating bar with `useTabBarSpace()`.
 - **Expo SDK 58.** Expo changes between SDKs, so check the [versioned docs](https://docs.expo.dev/versions/v58.0.0/) before using an API, and add packages with `npx expo install`.
 - **Expo Router** for navigation. Only routes go in `src/app/`; components, hooks and helpers live outside it.
 - **Never edit `android/` or `ios/`.** They're generated. Configure native behaviour in `app.json` and config plugins.

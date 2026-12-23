@@ -1,15 +1,16 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ModelPicker } from '@/components/ModelPicker';
+import { Text } from '@/components/Text';
 import { Chip, Row, Section } from '@/components/ui';
 import { addRecentModels, listRecentModels, updateProvider, type RecentModel } from '@/db/providersRepo';
 import { getApiKey } from '@/lib/secrets';
 import { goBack } from '@/lib/navigation';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 /** Switches the provider and model you chat with: from recent picks, or any provider's model list. */
 export default function ModelsScreen() {
@@ -58,7 +59,7 @@ export default function ModelsScreen() {
   });
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View style={styles.screen}>
       {recentRows.length > 0 && (
         <Section title="Recent">
           {recentRows.map((r, i) => (
@@ -96,8 +97,8 @@ export default function ModelsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: Spacing.lg, gap: Spacing.md },
+  screen: { ...PageWidth, flex: 1, padding: Spacing.lg, gap: Spacing.md },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  caption: { fontSize: 13, marginLeft: Spacing.xs, marginBottom: -Spacing.xs },
+  caption: { fontSize: 14, marginLeft: Spacing.xs, marginBottom: -Spacing.xs },
 });

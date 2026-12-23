@@ -25,6 +25,7 @@ import { getSetting } from '@/db/settingsRepo';
 import { deviceModelPath } from '@/services/deviceModels';
 import { warmUpDeviceModel } from '@/ai/deviceEngine';
 import { confirm } from '@/lib/confirm';
+import { getSearchKey } from '@/lib/secrets';
 import type { ImageAttachment } from '@/services/attachments';
 
 import { useLockStore } from './lockStore';
@@ -52,6 +53,10 @@ interface ChatState {
   /** The reply being streamed, or null when nothing is in flight. Empty while tools run. */
   streaming: Draft | null;
   error: string | null;
+  /** A message to start with, such as something shared from another app; it's sent only when the user sends it. */
+  draft: { id: number; text: string; images: ImageAttachment[] } | null;
+  /** Opens a new chat with a message ready in the box. */
+  startDraft: (db: SQLiteDatabase, draft: { text: string; images: ImageAttachment[] }) => Promise<void>;
   open: (db: SQLiteDatabase, conversationId: number | null) => Promise<void>;
   /** Sends a message: text, photos, or both. `voice` asks for a short reply fit to be read aloud. */
   send: (db: SQLiteDatabase, text: string, images?: ImageAttachment[], options?: { voice?: boolean }) => Promise<void>;
@@ -120,10 +125,14 @@ async function buildPrompt(
 ) {
   const privacy = await loadAiPrivacy(db);
   // Private mode sends nothing personal, like the locked mode but without asking to unlock.
-  const tools = withoutAreas(restricted ? LOCKED_TOOLS : privacy.privateMode ? PRIVATE_TOOLS : TOOLS, privacy.off);
+  // Web search is offered only once it's set up, so the AI doesn't try what can't work.
+  const webReady = !!(await getSearchKey().catch(() => ''));
+  const off = webReady ? privacy.off : [...new Set([...privacy.off, 'web' as const])];
+  const tools = withoutAreas(restricted ? LOCKED_TOOLS : privacy.privateMode ? PRIVATE_TOOLS : TOOLS, off);
+  const webSearch = !off.includes('web');
   const withTime = !onDevice;
   if (restricted || privacy.privateMode) {
-    return { privacy, tools, system: systemPrompt({ voice, restricted, privateMode: privacy.privateMode, off: privacy.off, withTime }) };
+    return { privacy, tools, system: systemPrompt({ voice, restricted, privateMode: privacy.privateMode, off: privacy.off, withTime, webSearch }) };
   }
   const [memories, aboutUser, replyStyle, summary] = await Promise.all([
     listMemories(db),
@@ -134,7 +143,7 @@ async function buildPrompt(
   return {
     privacy,
     tools,
-    system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice, voiceTrusted, off: privacy.off, withTime }),
+    system: systemPrompt({ memories, instructions: { aboutUser, replyStyle }, summary, voice, voiceTrusted, off: privacy.off, withTime, webSearch }),
   };
 }
 
@@ -285,18 +294,24 @@ export const useChatStore = create<ChatState>((set, get) => {
     messages: [],
     streaming: null,
     error: null,
+    draft: null,
+
+    startDraft: async (db, draft) => {
+      await get().open(db, null);
+      set({ draft: { id: Date.now(), ...draft } });
+    },
 
     open: async (db, conversationId) => {
       get().stop();
       const messages = conversationId === null ? [] : await listMessages(db, conversationId);
-      set({ conversationId, messages, streaming: null, error: null });
+      set({ conversationId, messages, streaming: null, error: null, draft: null });
     },
 
     send: async (db, text, images, options) => {
       const trimmed = text.trim();
       if ((!trimmed && !images?.length) || get().streaming !== null) return;
       // Mark the request as in flight right away so a double tap cannot send twice.
-      set({ streaming: EMPTY_DRAFT, error: null });
+      set({ streaming: EMPTY_DRAFT, error: null, draft: null });
       let conversationId = get().conversationId;
       const restricted = useLockStore.getState().restricted();
       // Locked, a new chat is started rather than adding to one the owner may have open.

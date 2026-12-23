@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { formatDuration } from '@/lib/format';
-import { GradientFill, Spacing, useColors } from '@/theme';
+import { Spacing, useColors } from '@/theme';
+
+import { Text } from './Text';
 
 const HEIGHT = 4;
 const THUMB = 14;
@@ -44,12 +46,12 @@ export function SeekBar({ position, duration, onSeek }: { position: number; dura
         accessibilityValue={{ text: `${formatDuration(shown)} of ${formatDuration(duration)}` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => onSeek(Math.min(duration, Math.max(0, position + (e.nativeEvent.actionName === 'increment' ? 10 : -10))))}>
-        <View style={[styles.track, { backgroundColor: colors.surfaceStrong }]}>
-          <View style={[styles.fill, GradientFill, { width: `${fraction * 100}%` }]} />
+        <View style={[styles.track, { backgroundColor: colors.accentSoft }]}>
+          <View style={[styles.fill, { backgroundColor: colors.accent, width: `${fraction * 100}%` }]} />
         </View>
         <View
           pointerEvents="none"
-          style={[styles.thumb, { backgroundColor: colors.accent, boxShadow: '0px 2px 6px rgba(0, 0, 0, 0.25)', left: fraction * width - THUMB / 2 }, dragging !== null && styles.thumbActive]}
+          style={[styles.thumb, { backgroundColor: colors.accent, left: fraction * width - THUMB / 2 }, dragging !== null && styles.thumbActive]}
         />
       </View>
       <View style={styles.times}>
@@ -69,5 +71,5 @@ const styles = StyleSheet.create({
   thumb: { position: 'absolute', top: (32 - THUMB) / 2, width: THUMB, height: THUMB, borderRadius: THUMB / 2 },
   thumbActive: { transform: [{ scale: 1.3 }] },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
-  time: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  time: { fontSize: 14, fontVariant: ['tabular-nums'] },
 });

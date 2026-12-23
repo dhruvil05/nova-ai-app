@@ -33,6 +33,8 @@ jest.mock('@/store/providerStore', () => ({
 // Titles and summaries make their own model calls; they're tested elsewhere.
 jest.mock('@/ai/title', () => ({ suggestTitle: async () => null }));
 jest.mock('@/ai/summary', () => ({ updateSummary: async () => {} }));
+// With a search key saved, so every tool is on offer.
+jest.mock('@/lib/secrets', () => ({ getSearchKey: async () => 'test-key' }));
 jest.mock('@/lib/confirm', () => ({ confirm: async () => true }));
 
 const reply = (text: string, toolCalls: ToolCall[] = []): ChatResult => ({
@@ -82,7 +84,7 @@ beforeEach(async () => {
 describe('what the AI may use while the phone is locked', () => {
   test('only tools that read nothing private and change nothing already there, plus ask_to_unlock', () => {
     expect(LOCKED_TOOLS.map((t) => t.name).sort()).toEqual(
-      ['ask_to_unlock', 'control_playback', 'create_note', 'now_playing', 'play_music', 'search_music', 'set_reminder'].sort()
+      ['ask_to_unlock', 'control_playback', 'create_note', 'now_playing', 'play_music', 'search_music', 'set_reminder', 'web_search'].sort()
     );
     // Every tool that reads or changes the user's things stays out.
     for (const name of ['search_notes', 'get_note', 'update_note', 'delete_note', 'list_files', 'read_file', 'search_file', 'save_file', 'search_chats', 'remember', 'forget', 'list_reminders', 'cancel_reminder']) {

@@ -1,12 +1,12 @@
 import { memo } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { FileKind, FileSummary } from '@/db/filesRepo';
 import { formatDate, formatSize } from '@/lib/format';
 import { Radius, Spacing, useColors } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
-import { Badge } from './ui';
+import { Text } from './Text';
 
 export const KIND_ICON: Record<FileKind, IconName> = { pdf: 'filePdf', docx: 'fileWord', txt: 'fileText', image: 'image', other: 'fileText' };
 export const KIND_LABEL: Record<FileKind, string> = { pdf: 'PDF', docx: 'Word', txt: 'Text', image: 'Photo', other: 'File' };
@@ -33,8 +33,8 @@ export const FileRow = memo(function FileRow({ file, onPress }: { file: FileSumm
       accessibilityLabel={`${file.name}, ${fileDetails(file)}${file.createdBy === 'ai' ? ', written by Nova' : ''}`}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: pressed ? colors.surfaceStrong : colors.surface, boxShadow: colors.shadow },
-        pressed && { transform: [{ scale: 0.985 }] },
+        { backgroundColor: pressed ? colors.surfaceStrong : colors.surface },
+        pressed && { opacity: 0.9 },
       ]}>
       <View style={[styles.icon, { backgroundColor: file.kind === 'pdf' ? colors.dangerSurface : colors.accentSoft }]}>
         <Icon name={KIND_ICON[file.kind]} size={22} color={file.kind === 'pdf' ? colors.danger : colors.accent} />
@@ -44,10 +44,10 @@ export const FileRow = memo(function FileRow({ file, onPress }: { file: FileSumm
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {file.name}
           </Text>
-          {file.createdBy === 'ai' && <Badge label="AI" icon="sparkles" tone="accent" />}
+          {file.createdBy === 'ai' && <Icon name="sparkles" size={16} color={colors.accent} />}
         </View>
         <Text style={[styles.details, { color: colors.textSecondary }]} numberOfLines={1}>
-          {fileDetails(file)}
+          {file.createdBy === 'ai' ? `Nova · ${fileDetails(file)}` : fileDetails(file)}
         </Text>
         {file.status === 'pending' && (
           <View style={styles.status}>
@@ -66,12 +66,12 @@ export const FileRow = memo(function FileRow({ file, onPress }: { file: FileSumm
 });
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', gap: Spacing.md, borderRadius: Radius.lg, padding: Spacing.md, alignItems: 'center' },
-  icon: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, gap: 3 },
+  card: { flexDirection: 'row', gap: Spacing.md, borderRadius: Radius.lg, padding: 14, alignItems: 'center' },
+  icon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  name: { flex: 1, fontSize: 16, fontWeight: '600' },
-  details: { fontSize: 13 },
+  name: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
+  details: { fontSize: 14 },
   status: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  statusText: { fontSize: 13, lineHeight: 18 },
+  statusText: { fontSize: 14, lineHeight: 19 },
 });

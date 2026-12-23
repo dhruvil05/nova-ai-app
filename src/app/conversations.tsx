@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { Button, EmptyState, IconButton, Row, SearchField } from '@/components/ui';
 import {
   deleteConversation,
@@ -15,7 +16,7 @@ import { confirm } from '@/lib/confirm';
 import { formatDate } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { useChatStore } from '@/store/chatStore';
-import { Radius, Spacing, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, useColors } from '@/theme';
 
 /** Waits for a pause in typing before searching. */
 const SEARCH_DELAY_MS = 200;
@@ -94,15 +95,9 @@ export default function ConversationsScreen() {
           ) : undefined
         }
         renderItem={({ item }) => (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.surface, boxShadow: colors.shadow },
-              item.id === currentId && { borderColor: colors.accent, borderWidth: 1.5 },
-            ]}>
+          <View style={[styles.card, { backgroundColor: colors.surface }]}>
             <Row
               first
-              icon="sparkles"
               title={item.title}
               subtitle={item.match ? `${formatDate(item.updatedAt)} · ${snippet(item.match, query)}` : formatDate(item.updatedAt)}
               selected={item.id === currentId}
@@ -118,8 +113,8 @@ export default function ConversationsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { padding: Spacing.lg, gap: Spacing.md },
+  list: { ...PageWidth, padding: Spacing.lg, gap: 10 },
   header: { gap: Spacing.md, marginBottom: Spacing.xs },
   card: { borderRadius: Radius.lg, overflow: 'hidden' },
-  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 15 },
+  empty: { textAlign: 'center', marginTop: Spacing.xl, fontSize: 16 },
 });

@@ -9,6 +9,7 @@ import { noteTools } from './notes';
 import { reminderTools } from './reminders';
 import type { ConfirmPrompt, Tool, ToolContext, ToolResult } from './tool';
 import { unlockTool } from './unlock';
+import { webTools } from './web';
 
 export type { ConfirmPrompt, Tool, ToolContext, ToolResult } from './tool';
 
@@ -19,6 +20,7 @@ const BY_AREA: Record<Area, Tool[]> = {
   chats: chatTools,
   memories: memoryTools,
   reminders: reminderTools,
+  web: webTools,
 };
 
 /** Every tool the AI can call. */

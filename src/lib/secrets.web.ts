@@ -28,3 +28,21 @@ export async function setPicovoiceKey(accessKey: string) {
   if (accessKey) localStorage.setItem(PICOVOICE_KEY, accessKey);
   else localStorage.removeItem(PICOVOICE_KEY);
 }
+
+const SEARCH_KEY = 'nova.search.apiKey';
+
+export async function getSearchKey(): Promise<string> {
+  return localStorage.getItem(SEARCH_KEY) ?? '';
+}
+
+export async function setSearchKey(apiKey: string) {
+  if (apiKey) localStorage.setItem(SEARCH_KEY, apiKey);
+  else localStorage.removeItem(SEARCH_KEY);
+}
+
+// Backups don't run in the web preview, so there is no password to keep.
+export async function getBackupPassword(): Promise<string> {
+  return '';
+}
+
+export async function setBackupPassword(_password: string) {}

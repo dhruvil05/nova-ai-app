@@ -124,6 +124,11 @@ export async function listFiles(db: SQLiteDatabase, { query, nameOnly, createdBy
   return rows.map(toSummary);
 }
 
+/** How many files there are, whoever added them. */
+export async function countFiles(db: SQLiteDatabase) {
+  return (await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM files'))?.n ?? 0;
+}
+
 export async function getFile(db: SQLiteDatabase, id: number, { forAi = false } = {}): Promise<FileRecord | null> {
   const row = await db.getFirstAsync<FileRow>(
     `SELECT ${SUMMARY_COLUMNS}, extracted_text FROM files WHERE id = ?${forAi ? ' AND hidden_from_ai = 0' : ''}`,

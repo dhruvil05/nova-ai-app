@@ -33,6 +33,7 @@ Tests live in `test/`:
 | `wakeWordFile.test.ts` | Custom wake-word files (the phrase from the file name; wrong file type, platform, language or Porcupine version explained) and choosing the battery guide by phone brand. |
 | `fakePlaylist.ts` | Test helper, not a test: a stand-in for `expo-audio`'s playlist that reports its status after every change. |
 | `player.test.ts` | The player against a fake playlist that reports its position after every change, like the real ones: starting mid-list, shuffle keeping the chosen song first, songs changed from outside Nova, shuffle on and off without interrupting the song, the lock screen never showing another song during a rebuild, and repeat modes. |
+| `icons.test.ts` | Every icon's character code against the list in expo-symbols, so a wrong code can't show a different icon. |
 | `sqlite.ts` | Test adapter, not a test. Gives the repositories the `expo-sqlite` methods they use (`execAsync`, `getAllAsync`, `getFirstAsync`, `runAsync`, `withTransactionAsync`), backed by Node's built-in `node:sqlite`. |
 
 Node's SQLite has FTS5, like Android's, so the full-text search path is what gets tested. Each test gets a fresh in-memory database. Tests that need a model replace `chat()` with `jest.mock('@/ai/llm', …)`, so nothing goes over the network.
@@ -69,5 +70,18 @@ These need a phone with a current development build:
   - A second message starts faster than the first.
   - With an online provider active, **Use the phone model when offline** on and airplane mode on, a message gets a reply from the phone model.
   - A release (preview or production) APK chats with the phone model too.
+
+- **v0.8.0 on the phone**:
+  - "Remind me every weekday at 9" fires more than once, is listed once, and cancelling removes every day.
+  - Automatic backups: turn on with a folder, see the file there, restart Nova and the folder still works; restore one of them, with reminders.
+  - Share a link, a photo, several photos and a PDF to Nova, with Nova closed and with it open; try each button.
+  - Web search with a real key answers a question about today, with links.
+  - Publish an update to the preview channel, then Settings → Reminders and updates → Check for updates in a preview APK.
+
+- **The redesign on the phone** (needs a new build):
+  - The app icon in the launcher, also with Android's themed icons on; the splash screen in light and dark (use a preview build: development builds show their own); the widget's lime and dark green buttons.
+  - The font, the floating tab bar and the round back button look right with gesture and with 3-button navigation, in light and dark, and with a large system font. Icons stay in the middle of their circles with the phone's text size at its smallest and largest.
+  - Opening the keyboard hides the tab bar and the message box sits just above the keyboard.
+  - The Wake word **Setup** list ticks each step as it's done, and its switch turns listening on and off.
 
 The [web preview](development.md#web-preview) covers most screens and the chat flow. Its differences from the phone are listed in [architecture.md](architecture.md#platform-differences).

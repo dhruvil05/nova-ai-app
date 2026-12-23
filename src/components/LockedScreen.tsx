@@ -1,13 +1,14 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useChatStore } from '@/store/chatStore';
 import { useLockStore } from '@/store/lockStore';
 import { useVoiceStore } from '@/store/voiceStore';
-import { GradientFill, Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 import { Icon } from './Icon';
+import { Text } from './Text';
 import { Button } from './ui';
 import { VoiceBar } from './VoiceBar';
 
@@ -39,10 +40,8 @@ export function LockedScreen() {
       onStartShouldSetResponder={() => true}
       accessibilityViewIsModal>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.badgeGlow, { backgroundColor: colors.accentSoft }]}>
-          <View style={[styles.badge, GradientFill]}>
-            <Icon name="lock" size={28} color="#ffffff" />
-          </View>
+        <View style={[styles.badge, { backgroundColor: voiceTrusted ? colors.lime : colors.accentSoft }]}>
+          <Icon name={voiceTrusted ? 'lockOpen' : 'lock'} size={32} color={voiceTrusted ? colors.ink : colors.accent} />
         </View>
         <Text style={[styles.title, { color: colors.text }]}>{voiceTrusted ? 'Nova recognised your voice' : 'Your phone is locked'}</Text>
         <Text style={[styles.text, styles.centered, { color: colors.textSecondary }]}>
@@ -51,12 +50,12 @@ export function LockedScreen() {
             : 'Nova can play music, set reminders, take notes and answer questions. Unlock for your notes, files, chats and memories.'}
         </Text>
         {question && (
-          <View style={[styles.bubble, styles.mine, GradientFill]}>
-            <Text style={[styles.text, { color: colors.onAccent }]}>{question}</Text>
+          <View style={[styles.bubble, styles.mine, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.text, { color: colors.onPrimary }]}>{question}</Text>
           </View>
         )}
         {answer && (
-          <View style={[styles.bubble, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+          <View style={[styles.bubble, { backgroundColor: colors.surface }]}>
             <Text style={[styles.text, { color: colors.text }]}>{answer}</Text>
           </View>
         )}
@@ -78,13 +77,12 @@ export function LockedScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', padding: Spacing.xl, gap: Spacing.lg },
-  badgeGlow: { alignSelf: 'center', width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
-  badge: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 8px 20px rgba(113, 88, 245, 0.4)' },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, textAlign: 'center' },
-  text: { fontSize: 16, lineHeight: 22 },
+  content: { ...PageWidth, flexGrow: 1, justifyContent: 'center', padding: Spacing.xl, gap: Spacing.lg },
+  badge: { alignSelf: 'center', width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 24, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
+  text: { fontSize: 16, lineHeight: 23 },
   centered: { textAlign: 'center' },
-  bubble: { borderRadius: 20, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, maxWidth: '90%', alignSelf: 'flex-start' },
-  mine: { alignSelf: 'flex-end' },
+  bubble: { borderRadius: 22, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.lg, paddingVertical: 11, maxWidth: '90%', alignSelf: 'flex-start' },
+  mine: { alignSelf: 'flex-end', borderBottomLeftRadius: 22, borderBottomRightRadius: 6 },
   buttons: { gap: Spacing.sm },
 });

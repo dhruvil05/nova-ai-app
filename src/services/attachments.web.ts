@@ -38,3 +38,7 @@ export async function readImageBase64(image: ImageAttachment): Promise<string> {
 }
 
 export async function removeUnusedImages(_usedUris: Set<string>) {}
+
+export async function addImages(_uris: string[]): Promise<ImageAttachment[]> {
+  throw new Error('Sharing to Nova works on the phone, not in the web preview.');
+}

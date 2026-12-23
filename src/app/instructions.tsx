@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { Button, Field } from '@/components/ui';
 import { getSetting, setSetting } from '@/db/settingsRepo';
 import { goBack } from '@/lib/navigation';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 /** Both fields go into every request, so they stay short. */
 const MAX_LENGTH = 1000;
@@ -79,6 +80,6 @@ export default function InstructionsScreen() {
 
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: Spacing.lg, gap: Spacing.lg, paddingBottom: Spacing.xl * 2 },
-  intro: { fontSize: 14, lineHeight: 20, marginHorizontal: Spacing.xs },
+  content: { ...PageWidth, padding: Spacing.lg, gap: Spacing.lg, paddingBottom: Spacing.xl * 2 },
+  intro: { fontSize: 15, lineHeight: 21, marginHorizontal: Spacing.xs },
 });

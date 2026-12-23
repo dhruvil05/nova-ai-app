@@ -1,7 +1,8 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/Text';
 import { Badge, Button, IconButton, Row, Section, Toggle } from '@/components/ui';
 import { createProvider, updateProvider } from '@/db/providersRepo';
 import { getSetting, setSetting } from '@/db/settingsRepo';
@@ -9,7 +10,7 @@ import { confirm } from '@/lib/confirm';
 import { downloadCheck, formatSize, importDeviceModel, RECOMMENDED, type RecommendedModel } from '@/services/deviceModels';
 import { usePhoneModelsStore } from '@/store/phoneModelsStore';
 import { useActiveProvider, useProviderStore } from '@/store/providerStore';
-import { Radius, Spacing, Type, useColors } from '@/theme';
+import { PageWidth, Radius, Spacing, Type, useColors } from '@/theme';
 
 const ON_WEB = Platform.OS === 'web';
 
@@ -48,7 +49,7 @@ export default function PhoneModelsScreen() {
     }
     await load(db);
     await setActive(db, id);
-    setMessage({ text: `Nova now answers with ${label}, on this phone. Switch back any time in Settings → AI provider.` });
+    setMessage({ text: `Nova now answers with ${label}, on this phone. Switch back any time in Settings → Providers.` });
   };
 
   const start = async (model: RecommendedModel) => {
@@ -88,7 +89,7 @@ export default function PhoneModelsScreen() {
           const have = files.some((f) => f.id === model.file);
           const state = downloads[model.file];
           return (
-            <View key={model.file} style={[styles.model, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
+            <View key={model.file} style={[styles.model, i > 0 && { borderTopWidth: 1, borderColor: colors.border }]}>
               <View style={styles.titleLine}>
                 <Text style={[Type.headline, { color: colors.text, flex: 1 }]}>{model.title}</Text>
                 {inUse(model.file) ? <Badge label="In use" tone="accent" /> : have && <Badge label="Downloaded" />}
@@ -107,16 +108,16 @@ export default function PhoneModelsScreen() {
                       {state.status === 'paused' ? 'Paused' : 'Downloading'} · {Math.round(state.fraction * 100)}% of {formatSize(model.bytes)}
                     </Text>
                     {state.status === 'active' ? (
-                      <Button title="Pause" variant="secondary" onPress={() => void pause(model.file)} />
+                      <Button title="Pause" variant="secondary" small onPress={() => void pause(model.file)} />
                     ) : (
-                      <Button title="Resume" variant="secondary" onPress={() => void resume(model.file)} />
+                      <Button title="Resume" variant="secondary" small onPress={() => void resume(model.file)} />
                     )}
                     <IconButton icon="close" label={`Cancel ${model.title} download`} color={colors.textSecondary} onPress={() => void cancel(model.file)} />
                   </View>
                 </View>
               ) : have ? (
                 <View style={styles.actions}>
-                  {!inUse(model.file) && <Button title="Use" onPress={() => void use(model.file, model.title)} />}
+                  {!inUse(model.file) && <Button title="Use" small onPress={() => void use(model.file, model.title)} />}
                   <IconButton icon="delete" label={`Delete ${model.title}`} color={colors.danger} onPress={() => void del(model.file, model.title)} />
                 </View>
               ) : (
@@ -176,7 +177,7 @@ export default function PhoneModelsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, gap: Spacing.xl, paddingBottom: Spacing.xxl },
+  content: { ...PageWidth, padding: Spacing.lg, gap: Spacing.xl, paddingBottom: Spacing.xxl },
   model: { padding: Spacing.lg, gap: Spacing.sm },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   progressBlock: { gap: Spacing.sm, marginTop: Spacing.xs },

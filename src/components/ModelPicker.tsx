@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
 import { listModels, type ModelInfo, type ProviderConfig } from '@/ai/llm';
 import { importDeviceModel } from '@/services/deviceModels';
-import { Spacing, useColors } from '@/theme';
+import { Radius, Spacing, useColors } from '@/theme';
 
+import { Text } from './Text';
 import { Button, Field, Row } from './ui';
 
 interface Props {
@@ -107,7 +108,7 @@ export function ModelPicker({ config, selected, onSelect }: Props) {
               {models?.length
                 ? 'No models match.'
                 : onPhone
-                  ? 'No models on this phone yet. Download a recommended one in Settings → Models on this phone, or import a .gguf file you downloaded.'
+                  ? 'No models on this phone yet. Download a recommended one in Settings → Providers → Models on this phone, or import a .gguf file you downloaded.'
                   : 'This provider returned no models.'}
             </Text>
           }
@@ -120,7 +121,7 @@ export function ModelPicker({ config, selected, onSelect }: Props) {
               onPress={() => onSelect(item.id)}
             />
           )}
-          style={[styles.listBox, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}
+          style={[styles.listBox, { backgroundColor: colors.surface }]}
         />
       )}
     </View>
@@ -131,7 +132,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, gap: Spacing.md },
   header: { gap: Spacing.sm },
   status: { padding: Spacing.lg, gap: Spacing.md, alignItems: 'stretch' },
-  message: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  listBox: { flex: 1, borderRadius: 20 },
+  message: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  listBox: { flexGrow: 0, flexShrink: 1, borderRadius: Radius.lg },
   list: { flexGrow: 1 },
 });

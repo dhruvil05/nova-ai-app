@@ -1,19 +1,20 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ProviderKind } from '@/ai/llm';
 import { PRESETS, presetById } from '@/ai/presets';
 import { ModelPicker } from '@/components/ModelPicker';
+import { Text } from '@/components/Text';
 import { Button, Chip, Field, IconButton } from '@/components/ui';
 import { createProvider, deleteProvider, updateProvider, type ProviderProfile } from '@/db/providersRepo';
 import { confirm } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
 import { getApiKey, setApiKey } from '@/lib/secrets';
 import { useProviderStore } from '@/store/providerStore';
-import { Spacing, useColors } from '@/theme';
+import { PageWidth, Spacing, useColors } from '@/theme';
 
 const KINDS: { kind: ProviderKind; label: string }[] = [
   { kind: 'openai', label: 'OpenAI-compatible' },
@@ -210,7 +211,7 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
         <SafeAreaView style={[styles.modal, { backgroundColor: colors.background }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>Choose model</Text>
-            <Button title="Close" variant="secondary" onPress={() => setPicking(false)} />
+            <Button title="Close" variant="secondary" small onPress={() => setPicking(false)} />
           </View>
           <ModelPicker
             config={{ kind, baseUrl, apiKey: apiKey.trim() }}
@@ -227,14 +228,14 @@ function ProviderForm({ existing }: { existing?: ProviderProfile }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.lg, gap: Spacing.lg, paddingBottom: Spacing.xl * 2 },
+  content: { ...PageWidth, padding: Spacing.lg, gap: Spacing.lg, paddingBottom: Spacing.xl * 2 },
   group: { gap: Spacing.sm },
-  label: { fontSize: 13, fontWeight: '600', marginLeft: Spacing.xs },
+  label: { fontSize: 14, fontWeight: '600', marginLeft: Spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  hint: { fontSize: 13, lineHeight: 18, marginHorizontal: Spacing.xs },
+  hint: { fontSize: 14, lineHeight: 19, marginHorizontal: Spacing.xs },
   error: { fontSize: 14, lineHeight: 20 },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   modal: { flex: 1, padding: Spacing.lg, gap: Spacing.md },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modalTitle: { fontSize: 20, fontWeight: '700' },
+  modalTitle: { fontSize: 24, fontWeight: '700' },
 });

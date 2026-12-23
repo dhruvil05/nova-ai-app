@@ -17,7 +17,7 @@
     android:gravity="center"
     android:minHeight="48dp"
     android:text="@string/nova_widget_talk"
-    android:textColor="#FFFFFF"
+    android:textColor="#10201A"
     android:textSize="15sp"
     android:textStyle="bold" />
 
